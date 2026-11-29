@@ -1,0 +1,206 @@
+package com.hoxhallarettane.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.provider.MediaStore
+import android.util.Base64
+import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Hoxhallarët Tanë for Android: the website is bundled in assets/www (works offline) and served at
+ * https://appassets.androidplatform.net/assets/www/ . A small bridge gives it native powers:
+ * share, copy, save to Photos, vibration, location (qibla) and local prayer-time notifications.
+ */
+class MainActivity : ComponentActivity() {
+    private lateinit var web: WebView
+    private var geoCallback: GeolocationPermissions.Callback? = null
+    private var geoOrigin: String? = null
+
+    private val locPerm = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        geoCallback?.invoke(geoOrigin, res.values.any { it }, false); geoCallback = null
+    }
+    private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) toastJs("Lejo njoftimet te Cilësimet e telefonit → Aplikacionet → Hoxhallarët")
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.parseColor("#130F0B")
+        window.navigationBarColor = Color.parseColor("#130F0B")
+        PrayerNotifications.createChannels(this)
+
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+        web = WebView(this)
+        setContentView(web)
+        web.setBackgroundColor(Color.parseColor("#130F0B"))
+        with(web.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            setGeolocationEnabled(true)
+        }
+        web.webViewClient = object : WebViewClientCompat() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                loader.shouldInterceptRequest(request.url)
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val u = request.url
+                if (u.host == "appassets.androidplatform.net") return false
+                openExternal(u); return true
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+                val granted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (granted) { callback.invoke(origin, true, false); return }
+                geoOrigin = origin; geoCallback = callback
+                locPerm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            }
+        }
+        web.addJavascriptInterface(Bridge(), "HXA")
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(web, BRIDGE_JS, setOf("https://appassets.androidplatform.net"))
+        }
+        val hash = intent.getStringExtra("startHash") ?: "kreu"
+        val q = if (intent.getBooleanExtra("noOnb", false)) "?noonb" else ""
+        web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html$q#$hash")
+
+        onBackPressedDispatcher.addCallback(this) { if (web.canGoBack()) web.goBack() else finish() }
+    }
+
+    private fun js(code: String) = web.post { web.evaluateJavascript(code, null) }
+    private fun toastJs(msg: String) = js("window.HX&&window.HX.toast&&window.HX.toast(${JSONObject.quote(msg)})")
+
+    private fun openExternal(u: Uri) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (e: Exception) { Toast.makeText(this, "Nuk u hap lidhja", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun bytesFromDataUrl(s: String): ByteArray? {
+        val i = s.indexOf(','); if (i < 0) return null
+        return try { Base64.decode(s.substring(i + 1), Base64.DEFAULT) } catch (e: Exception) { null }
+    }
+
+    inner class Bridge {
+        @JavascriptInterface
+        fun post(json: String) {
+            val m = try { JSONObject(json) } catch (e: Exception) { return }
+            runOnUiThread { handle(m) }
+        }
+    }
+
+    private fun handle(m: JSONObject) {
+        when (m.optString("t")) {
+            "vib" -> {
+                val v = getSystemService(Vibrator::class.java)
+                v?.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
+            }
+            "copy" -> {
+                val cm = getSystemService(ClipboardManager::class.java)
+                cm?.setPrimaryClip(ClipData.newPlainText("Hoxhallarët", m.optString("text")))
+            }
+            "share" -> share(m.optString("text"), m.optString("image"))
+            "save" -> save(m.optString("image"))
+            "video" -> openExternal(Uri.parse("https://www.youtube.com/watch?v=" + m.optString("id")))
+            "notif" -> {
+                PrayerNotifications.schedule(this, m)
+                if (m.optBoolean("on") && Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
+    }
+
+    private fun share(text: String, image: String) {
+        val send = Intent(Intent.ACTION_SEND)
+        val bytes = if (image.isNotEmpty()) bytesFromDataUrl(image) else null
+        if (bytes != null) {
+            val dir = File(cacheDir, "share").apply { mkdirs() }
+            val f = File(dir, "hoxhallaret.png"); f.writeBytes(bytes)
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+            send.type = "image/png"; send.putExtra(Intent.EXTRA_STREAM, uri); send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (text.isNotEmpty()) send.putExtra(Intent.EXTRA_TEXT, text)
+        } else {
+            send.type = "text/plain"; send.putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(send, "Shpërndaj"))
+    }
+
+    private fun save(image: String) {
+        val bytes = bytesFromDataUrl(image) ?: return
+        if (Build.VERSION.SDK_INT < 29) { share("", image); return }
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "hoxhallaret-${System.currentTimeMillis()}.png")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Hoxhallaret")
+        }
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
+        contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+        toastJs("Fotografia u ruajt te Galeria")
+    }
+
+    companion object {
+        /** Injected before the site's scripts: same contract as the iPhone app (window.webkit.messageHandlers.hx). */
+        val BRIDGE_JS = """
+            (function () {
+              if (window.HX_APP) return;
+              window.HX_APP = true; window.HX_ANDROID = true;
+              var post = function (m) { try { HXA.post(JSON.stringify(m)); } catch (e) {} };
+              window.webkit = window.webkit || {}; window.webkit.messageHandlers = { hx: { postMessage: post } };
+              var SITE = 'https://hoxhallaret.github.io/';
+              var fixUrl = function (s) { return String(s || '').replace(/https:\/\/appassets\.androidplatform\.net\/assets\/www\/[^\s]*/g, SITE); };
+              var toDataURL = function (b) { return new Promise(function (r) { var f = new FileReader(); f.onload = function () { r(f.result); }; f.readAsDataURL(b); }); };
+              document.documentElement.classList.add('in-app');
+              var css = document.createElement('style'); css.textContent = '[data-install]{display:none!important}';
+              document.addEventListener('DOMContentLoaded', function () { document.head.appendChild(css); });
+              try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: function (t) { post({ t: 'copy', text: fixUrl(t) }); return Promise.resolve(); } } }); } catch (e) {}
+              navigator.share = function (d) { d = d || {}; var m = { t: 'share', text: fixUrl([d.title, d.text, d.url].filter(Boolean).join('\n')) };
+                if (d.files && d.files.length) return toDataURL(d.files[0]).then(function (u) { m.image = u; post(m); }); post(m); return Promise.resolve(); };
+              navigator.canShare = function () { return true; };
+              navigator.vibrate = function () { post({ t: 'vib' }); return true; };
+              var aClick = HTMLAnchorElement.prototype.click;
+              HTMLAnchorElement.prototype.click = function () {
+                if (this.download && /^(blob|data):/.test(this.href)) { fetch(this.href).then(function (r) { return r.blob(); }).then(toDataURL).then(function (u) { post({ t: 'save', image: u }); }); return; }
+                return aClick.call(this);
+              };
+              document.addEventListener('click', function (e) {
+                var b = e.target && e.target.closest && e.target.closest('[data-vid]');
+                if (b && navigator.onLine) { e.stopImmediatePropagation(); e.preventDefault(); post({ t: 'video', id: b.dataset.vid }); }
+              }, true);
+            })();
+        """.trimIndent()
+    }
+}
