@@ -62,7 +62,7 @@ jobs:
             mkdir -p shots
             adb wait-for-device; for i in $(seq 1 60); do adb shell getprop sys.boot_completed | grep -q 1 && break; sleep 3; done; sleep 15
             for i in 1 2 3 4; do adb install -r app/build/outputs/apk/debug/app-debug.apk && break; sleep 15; done
-            adb logcat -c; adb shell am start -n com.hoxhallarettane.app/.MainActivity; sleep 25; adb exec-out screencap -p > shots/0-hapat-e-pare.png || true; adb logcat -d -t 400 > shots/logcat.txt || true
+            adb logcat -c; adb shell am start -n com.hoxhallarettane.app/.MainActivity; sleep 25; adb exec-out screencap -p > shots/0-hapat-e-pare.png || true; adb shell input tap 540 1500; sleep 3; adb exec-out screencap -p > shots/0-hapi-1.png || true; adb logcat -d -t 400 > shots/logcat.txt || true
             for h in kreu namazi duate mushaf hadithe dhikri kibla; do adb shell am force-stop com.hoxhallarettane.app; adb shell am start -n com.hoxhallarettane.app/.MainActivity --es startHash $h --ez noOnb true; sleep 14; adb exec-out screencap -p > shots/$h.png || true; done
             ls -la shots
 

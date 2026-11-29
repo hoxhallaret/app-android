@@ -29,8 +29,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
-import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 import java.io.File
 
@@ -72,8 +70,19 @@ class MainActivity : ComponentActivity() {
             setGeolocationEnabled(true)
         }
         web.webViewClient = object : WebViewClientCompat() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                loader.shouldInterceptRequest(request.url)
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val u = request.url
+                // index.html: put the bridge into the page itself, so it runs before the site's scripts on every WebView version
+                if (u.host == "appassets.androidplatform.net" && u.path == "/assets/www/index.html") {
+                    return try {
+                        val html = assets.open("www/index.html").bufferedReader(Charsets.UTF_8).readText()
+                        val i = html.indexOf("<head>")
+                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
+                        WebResourceResponse("text/html", "utf-8", out.byteInputStream(Charsets.UTF_8))
+                    } catch (e: Exception) { loader.shouldInterceptRequest(u) }
+                }
+                return loader.shouldInterceptRequest(u)
+            }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
@@ -90,9 +99,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         web.addJavascriptInterface(Bridge(), "HXA")
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(web, BRIDGE_JS, setOf("https://appassets.androidplatform.net"))
-        }
         val hash = intent.getStringExtra("startHash") ?: "kreu"
         val q = if (intent.getBooleanExtra("noOnb", false)) "?noonb" else ""
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html$q#$hash")
