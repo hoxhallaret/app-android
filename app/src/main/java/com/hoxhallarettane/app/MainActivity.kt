@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
                     return try {
                         val html = assets.open("www/index.html").bufferedReader(Charsets.UTF_8).readText()
                         val i = html.indexOf("<head>")
-                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
+                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>window.HX_ANDROID_VER=" + appVersion() + ";" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
                         WebResourceResponse("text/html", "utf-8", out.byteInputStream(Charsets.UTF_8))
                     } catch (e: Exception) { loader.shouldInterceptRequest(u) }
                 }
@@ -112,6 +112,12 @@ class MainActivity : ComponentActivity() {
 
     // coming back from the settings (e.g. "Alarms & reminders" allowed): arm the alarms again, now exact
     override fun onResume() { super.onResume(); PrayerNotifications.arm(this) }
+
+    /** versionCode of this APK (= GitHub build number); the site compares it with app/android.json to offer the update. */
+    private fun appVersion(): Long = try {
+        val pi = packageManager.getPackageInfo(packageName, 0)
+        if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
+    } catch (e: Exception) { 0L }
 
     private fun js(code: String) = web.post { web.evaluateJavascript(code, null) }
     private fun toastJs(msg: String) = js("window.HX&&window.HX.toast&&window.HX.toast(${JSONObject.quote(msg)})")
