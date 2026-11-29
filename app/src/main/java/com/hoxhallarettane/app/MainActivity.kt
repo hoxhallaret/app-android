@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.MediaStore
+import android.provider.Settings
 import android.util.Base64
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
@@ -106,6 +107,9 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this) { if (web.canGoBack()) web.goBack() else finish() }
     }
 
+    // coming back from the settings (e.g. "Alarms & reminders" allowed): arm the alarms again, now exact
+    override fun onResume() { super.onResume(); PrayerNotifications.arm(this) }
+
     private fun js(code: String) = web.post { web.evaluateJavascript(code, null) }
     private fun toastJs(msg: String) = js("window.HX&&window.HX.toast&&window.HX.toast(${JSONObject.quote(msg)})")
 
@@ -143,6 +147,13 @@ class MainActivity : ComponentActivity() {
             "video" -> openExternal(Uri.parse("https://www.youtube.com/watch?v=" + m.optString("id")))
             "notif" -> {
                 PrayerNotifications.schedule(this, m)
+                // Android 12+: ask once for "Alarms & reminders", so the notification comes exactly at the prayer time
+                val prefs = getSharedPreferences("namaz", MODE_PRIVATE)
+                if (m.optBoolean("on") && !PrayerNotifications.canExact(this) && !prefs.getBoolean("askedExact", false) && Build.VERSION.SDK_INT >= 31) {
+                    prefs.edit().putBoolean("askedExact", true).apply()
+                    toastJs("Lejo «Alarmet dhe kujtesat», që njoftimi të vijë saktë kur hyn koha e namazit")
+                    try { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) } catch (e: Exception) {}
+                }
                 if (m.optBoolean("on") && Build.VERSION.SDK_INT >= 33 &&
                     ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)

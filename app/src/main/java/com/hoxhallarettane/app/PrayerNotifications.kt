@@ -1,6 +1,7 @@
 package com.hoxhallarettane.app
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -20,20 +21,28 @@ import org.json.JSONObject
  */
 object PrayerNotifications {
     private const val PREFS = "namaz"
-    private const val CH_SILENT = "namaz_silent"
-    private const val CH_SOUND = "namaz_sound"
+    // v2 channels: shown on the lock screen (channel settings cannot be changed after creation, so new ids)
+    private const val CH_SILENT = "namaz_silent2"
+    private const val CH_SOUND = "namaz_sound2"
     private const val MAX = 64
 
     fun createChannels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
+        listOf("namaz_silent", "namaz_sound").forEach { nm.deleteNotificationChannel(it) }   // old channels (before 29 Nov)
         nm.createNotificationChannel(NotificationChannel(CH_SILENT, "Koha e namazit (pa zë)", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            setSound(null, null); enableVibration(false); description = "Njoftim pa zë dhe pa vibrim kur hyn koha e namazit"
+            setSound(null, null); enableVibration(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            description = "Njoftim pa zë dhe pa vibrim kur hyn koha e namazit"
         })
         nm.createNotificationChannel(NotificationChannel(CH_SOUND, "Koha e namazit (me zë)", NotificationManager.IMPORTANCE_HIGH).apply {
-            enableVibration(true); description = "Njoftim me zë dhe vibrim kur hyn koha e namazit"
+            enableVibration(true); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            description = "Njoftim me zë dhe vibrim kur hyn koha e namazit"
         })
     }
+
+    /** Android 12+: exact alarms need "Alarms & reminders"; without it Android may deliver the notification many minutes late. */
+    fun canExact(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < 31 || ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
     fun schedule(ctx: Context, m: JSONObject) {
         cancelAll(ctx)
@@ -57,8 +66,9 @@ object PrayerNotifications {
             val at = it.optLong("at") * 1000
             if (at <= now) continue
             val pi = pending(ctx, n, it.optString("title"), it.optString("body"), vib)
-            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setWindow(AlarmManager.RTC_WAKEUP, at, 60_000, pi)
-            else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            // exact, also when the phone sleeps (Doze); without the permission: the closest Android allows
+            if (canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             n++
         }
     }
@@ -87,6 +97,9 @@ object PrayerNotifications {
             .setColor(0xFFF07D1F.toInt())
             .setContentTitle(title).setContentText(body)
             .setAutoCancel(true).setContentIntent(open)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)          // full text on the lock screen
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setShowWhen(true).setWhen(System.currentTimeMillis())
             .setPriority(if (vib) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
         if (!vib) nb.setSilent(true)
         else if (Build.VERSION.SDK_INT < 26) nb.setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)   // old Android: no channels
