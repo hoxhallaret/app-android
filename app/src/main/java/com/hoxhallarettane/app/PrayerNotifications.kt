@@ -65,7 +65,7 @@ object PrayerNotifications {
             val it = items.getJSONObject(i)
             val at = it.optLong("at") * 1000
             if (at <= now) continue
-            val pi = pending(ctx, n, it.optString("title"), it.optString("body"), vib)
+            val pi = pending(ctx, n, it.optString("title"), it.optString("body"), vib, it.optString("hash", "namazi"))
             // exact, also when the phone sleeps (Doze); without the permission: the closest Android allows
             if (canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
@@ -73,8 +73,8 @@ object PrayerNotifications {
         }
     }
 
-    private fun pending(ctx: Context, id: Int, title: String, body: String, vib: Boolean): PendingIntent {
-        val i = Intent(ctx, PrayerAlarmReceiver::class.java).putExtra("id", id).putExtra("title", title).putExtra("body", body).putExtra("vib", vib)
+    private fun pending(ctx: Context, id: Int, title: String, body: String, vib: Boolean, hash: String): PendingIntent {
+        val i = Intent(ctx, PrayerAlarmReceiver::class.java).putExtra("id", id).putExtra("title", title).putExtra("body", body).putExtra("vib", vib).putExtra("hash", hash)
         return PendingIntent.getBroadcast(ctx, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
@@ -87,15 +87,16 @@ object PrayerNotifications {
         }
     }
 
-    fun show(ctx: Context, id: Int, title: String, body: String, vib: Boolean) {
+    fun show(ctx: Context, id: Int, title: String, body: String, vib: Boolean, hash: String = "namazi") {
         createChannels(ctx)
         val open = PendingIntent.getActivity(ctx, 1000 + id,
-            Intent(ctx, MainActivity::class.java).putExtra("startHash", "namazi").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            Intent(ctx, MainActivity::class.java).putExtra("startHash", hash.ifEmpty { "namazi" }).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val nb = NotificationCompat.Builder(ctx, if (vib) CH_SOUND else CH_SILENT)
             .setSmallIcon(R.drawable.ic_stat_namaz)
             .setColor(0xFFF07D1F.toInt())
             .setContentTitle(title).setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true).setContentIntent(open)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)          // full text on the lock screen
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -110,7 +111,7 @@ object PrayerNotifications {
 class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         PrayerNotifications.show(ctx, intent.getIntExtra("id", 0), intent.getStringExtra("title") ?: "Koha e namazit",
-            intent.getStringExtra("body") ?: "", intent.getBooleanExtra("vib", false))
+            intent.getStringExtra("body") ?: "", intent.getBooleanExtra("vib", false), intent.getStringExtra("hash") ?: "namazi")
     }
 }
 
