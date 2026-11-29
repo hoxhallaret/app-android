@@ -1,0 +1,18 @@
+name: Make fixed test signing key (one time)
+# Test APKs must always be signed with the SAME key, so a new version installs over the old one
+# (otherwise the phone refuses the update and the app must be uninstalled first). Not the Play Store key.
+on: workflow_dispatch
+permissions: { contents: write }
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: |
+          test -f app/test.keystore && { echo "already there"; exit 0; }
+          keytool -genkeypair -keystore app/test.keystore -storetype PKCS12 -storepass android -keypass android \
+            -alias test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Hoxhallaret Test"
+          git config user.name "Hoxhallarët Tanë"; git config user.email "mirvetduka11@users.noreply.github.com"
+          git add app/test.keystore; git commit -m "Çelës i qëndrueshëm për versionet e provës (APK)"; git push

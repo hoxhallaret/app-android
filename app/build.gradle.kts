@@ -11,12 +11,17 @@ android {
         applicationId = "com.hoxhallarettane.app"
         minSdk = 23   // Android 6.0+: almost every Android phone still in use
         targetSdk = 35
-        versionCode = 1
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)   // grows with every build, so updates install
         versionName = "1.0"
     }
 
     // The upload key is added later from CI secrets (the owner creates the Play account first).
     signingConfigs {
+        // fixed key for test APKs (app/test.keystore, made once by make-test-key.yml) — updates install over the old app
+        create("test") {
+            storeFile = file("test.keystore"); storeType = "pkcs12"
+            storePassword = "android"; keyAlias = "test"; keyPassword = "android"
+        }
         create("upload") {
             val ks = System.getenv("UPLOAD_KEYSTORE")
             if (ks != null && file(ks).exists()) {
@@ -29,6 +34,7 @@ android {
     }
 
     buildTypes {
+        getByName("debug") { if (file("test.keystore").exists()) signingConfig = signingConfigs.getByName("test") }
         release {
             isMinifyEnabled = false
             val up = signingConfigs.getByName("upload")
