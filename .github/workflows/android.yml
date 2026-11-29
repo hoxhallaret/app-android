@@ -48,17 +48,18 @@ jobs:
       - name: Screenshots on an Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 33
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
             mkdir -p shots
-            adb shell am start -n com.hoxhallarettane.app/.MainActivity && sleep 20
-            adb exec-out screencap -p > shots/0-hapat-e-pare.png
-            for h in kreu namazi duate mushaf hadithe dhikri kibla; do adb shell am force-stop com.hoxhallarettane.app; adb shell am start -n com.hoxhallarettane.app/.MainActivity --es startHash $h --ez noOnb true; sleep 12; adb exec-out screencap -p > shots/$h.png; done
+            adb wait-for-device; for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '')" = "1" ] && break; sleep 3; done; sleep 15
+            for i in 1 2 3 4; do adb install -r app/build/outputs/apk/debug/app-debug.apk && break; sleep 15; done
+            adb shell am start -n com.hoxhallarettane.app/.MainActivity; sleep 25; adb exec-out screencap -p > shots/0-hapat-e-pare.png
+            for h in kreu namazi duate mushaf hadithe dhikri kibla; do adb shell am force-stop com.hoxhallarettane.app; adb shell am start -n com.hoxhallarettane.app/.MainActivity --es startHash $h --ez noOnb true; sleep 14; adb exec-out screencap -p > shots/$h.png; done
             ls -la shots
 
       - uses: actions/upload-artifact@v4
