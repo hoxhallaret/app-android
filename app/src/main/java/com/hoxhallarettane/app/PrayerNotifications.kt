@@ -89,6 +89,7 @@ object PrayerNotifications {
             .setAutoCancel(true).setContentIntent(open)
             .setPriority(if (vib) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
         if (!vib) nb.setSilent(true)
+        else if (Build.VERSION.SDK_INT < 26) nb.setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)   // old Android: no channels
         try { NotificationManagerCompat.from(ctx).notify(2000 + id, nb.build()) } catch (e: SecurityException) { /* permission not granted */ }
     }
 }

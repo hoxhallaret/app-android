@@ -69,3 +69,36 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screenshots, path: shots }
+
+  old-android:
+    # the same APK on an old phone (Android 7.0, API 24) — minSdk is 23
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: android-builds, path: out }
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Screenshots on Android 7
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 24
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            mkdir -p shots_old
+            adb wait-for-device; for i in $(seq 1 60); do adb shell getprop sys.boot_completed | grep -q 1 && break; sleep 3; done; sleep 15
+            APK=$(find out -name '*.apk' | head -1); for i in 1 2 3; do adb install -r "$APK" && break; sleep 15; done
+            adb shell am start -n com.hoxhallarettane.app/.MainActivity; sleep 30; adb exec-out screencap -p > shots_old/0-start.png || true
+            for h in kreu namazi mushaf; do adb shell am force-stop com.hoxhallarettane.app; adb shell am start -n com.hoxhallarettane.app/.MainActivity --es startHash $h --ez noOnb true; sleep 20; adb exec-out screencap -p > shots_old/$h.png || true; done
+            adb logcat -d -t 300 > shots_old/logcat.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots-android7, path: shots_old }

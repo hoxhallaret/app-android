@@ -131,7 +131,8 @@ class MainActivity : ComponentActivity() {
         when (m.optString("t")) {
             "vib" -> {
                 val v = getSystemService(Vibrator::class.java)
-                v?.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
+                if (Build.VERSION.SDK_INT >= 26) v?.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
+                else @Suppress("DEPRECATION") v?.vibrate(25)
             }
             "copy" -> {
                 val cm = getSystemService(ClipboardManager::class.java)

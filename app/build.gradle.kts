@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.hoxhallarettane.app"
-        minSdk = 26
+        minSdk = 23   // Android 6.0+: almost every Android phone still in use
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
