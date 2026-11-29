@@ -69,6 +69,9 @@ class MainActivity : ComponentActivity() {
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = false
             setGeolocationEnabled(true)
+            // Samsung/Android "Font size" bigger than normal made the WebView scale every text and broke the layout
+            // (prayer times overlapping, Kreu stats on top of each other). The page keeps its own designed sizes.
+            textZoom = 100
         }
         web.webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
