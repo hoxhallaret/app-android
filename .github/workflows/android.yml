@@ -74,7 +74,7 @@ jobs:
     # the same APK on an old phone (Android 7.0, API 24) — minSdk is 23
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/download-artifact@v4
         with: { name: android-builds, path: out }
@@ -95,7 +95,8 @@ jobs:
           script: |
             mkdir -p shots_old
             adb wait-for-device; for i in $(seq 1 60); do adb shell getprop sys.boot_completed | grep -q 1 && break; sleep 3; done; sleep 15
-            APK=$(find out -name '*.apk' | head -1); for i in 1 2 3; do adb install -r "$APK" && break; sleep 15; done
+            for i in $(seq 1 40); do adb shell pm path android | grep -q package && break; sleep 5; done; sleep 20
+            APK=$(find out -name '*.apk' | head -1); for i in 1 2 3; do timeout 240 adb install -r "$APK" && break; sleep 20; done
             adb shell am start -n com.hoxhallarettane.app/.MainActivity; sleep 30; adb exec-out screencap -p > shots_old/0-start.png || true
             for h in kreu namazi mushaf; do adb shell am force-stop com.hoxhallarettane.app; adb shell am start -n com.hoxhallarettane.app/.MainActivity --es startHash $h --ez noOnb true; sleep 20; adb exec-out screencap -p > shots_old/$h.png || true; done
             adb logcat -d -t 300 > shots_old/logcat.txt || true
