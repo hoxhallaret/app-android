@@ -31,13 +31,38 @@ jobs:
         with: { gradle-version: '8.10.2' }
 
       - name: Build (APK for testing, AAB for Play Store)
-        run: gradle --no-daemon assembleDebug bundleRelease
+        run: gradle --no-daemon assembleRelease bundleRelease
+
+      # The APK people install: a release build (not debuggable). Signed with the old test key for Android 6-8
+      # and, when the RELEASE_KS secret exists, rotated to the strong secret key (APK Signature Scheme v3 lineage)
+      # so Android 9+ trusts only the new key, while updates still install over the old app.
+      - name: Sign the APK
+        env:
+          KS_B64: ${{ secrets.RELEASE_KS_B64 }}
+          KS_PASS: ${{ secrets.RELEASE_KS_PASS }}
+        run: |
+          set -e
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); echo "build-tools: $BT"
+          mkdir -p out
+          $BT/zipalign -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          OLD="--ks app/test.keystore --ks-type PKCS12 --ks-pass pass:android --ks-key-alias test"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/new.p12"
+            NEW="--ks $RUNNER_TEMP/new.p12 --ks-type PKCS12 --ks-pass env:KS_PASS --ks-key-alias hoxhallaret"
+            $BT/apksigner rotate --out "$RUNNER_TEMP/lineage.bin" --old-signer $OLD --new-signer $NEW
+            $BT/apksigner sign $OLD --next-signer $NEW --lineage "$RUNNER_TEMP/lineage.bin" --rotation-min-sdk-version 28 --out out/Hoxhallaret.apk aligned.apk
+            rm -f "$RUNNER_TEMP/new.p12"
+          else
+            echo "::warning::RELEASE_KS secret missing: signed with the test key only"
+            $BT/apksigner sign $OLD --out out/Hoxhallaret.apk aligned.apk
+          fi
+          $BT/apksigner verify -v --print-certs out/Hoxhallaret.apk | grep -v "^WARNING" | head -40
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-builds
           path: |
-            app/build/outputs/apk/debug/*.apk
+            out/Hoxhallaret.apk
             app/build/outputs/bundle/release/*.aab
 
       - name: Enable KVM for the emulator
@@ -61,7 +86,7 @@ jobs:
           script: |
             mkdir -p shots
             adb wait-for-device; for i in $(seq 1 60); do adb shell getprop sys.boot_completed | grep -q 1 && break; sleep 3; done; sleep 15
-            for i in 1 2 3 4; do adb install -r app/build/outputs/apk/debug/app-debug.apk && break; sleep 15; done
+            curl -sL -o prev.apk https://github.com/hoxhallaret/app-android/releases/download/test-1/Hoxhallaret.apk; for i in 1 2 3; do adb install prev.apk && break; sleep 15; done; ok=0; for i in 1 2 3 4; do if adb install -r out/Hoxhallaret.apk; then ok=1; break; fi; sleep 15; done; [ $ok = 1 ] || { echo "UPDATE OVER THE PUBLISHED APK FAILED"; exit 1; }; adb shell dumpsys package com.hoxhallarettane.app | grep -m2 "versionCode\|flags="
             adb logcat -c; adb shell am start -n com.hoxhallarettane.app/.MainActivity; sleep 25; adb exec-out screencap -p > shots/0-hapat-e-pare.png || true; adb shell input tap 540 1500; sleep 3; adb exec-out screencap -p > shots/0-hapi-1.png || true; adb logcat -d -t 400 > shots/logcat.txt || true
             for h in kreu namazi duate mushaf hadithe dhikri kibla; do adb shell am force-stop com.hoxhallarettane.app; adb shell am start -n com.hoxhallarettane.app/.MainActivity --es startHash $h --ez noOnb true; sleep 14; adb exec-out screencap -p > shots/$h.png || true; done; adb shell settings put system font_scale 1.3; adb shell am force-stop com.hoxhallarettane.app; adb shell am start -n com.hoxhallarettane.app/.MainActivity --es startHash kreu --ez noOnb true; sleep 14; adb exec-out screencap -p > shots/kreu-shkronja-1.3.png || true; adb shell settings put system font_scale 1.0
             ls -la shots

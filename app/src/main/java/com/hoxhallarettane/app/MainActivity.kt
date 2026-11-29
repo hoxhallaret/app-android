@@ -21,6 +21,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -30,6 +31,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 import java.io.File
 
@@ -68,6 +71,9 @@ class MainActivity : ComponentActivity() {
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = false
+            allowContentAccess = false                       // security: no content:// files from the page
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            if (Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
             setGeolocationEnabled(true)
             // Samsung/Android "Font size" bigger than normal made the WebView scale every text and broke the layout
             // (prayer times overlapping, Kreu stats on top of each other). The page keeps its own designed sizes.
@@ -102,7 +108,12 @@ class MainActivity : ComponentActivity() {
                 locPerm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             }
         }
-        web.addJavascriptInterface(Bridge(), "HXA")
+        // Bridge only for our own page in the main frame (never for the YouTube iframe or any other site).
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(web, "HXA", setOf("https://appassets.androidplatform.net")) { _, msg, _, isMainFrame, _ ->
+                if (isMainFrame) msg.data?.let { d -> try { handle(JSONObject(d)) } catch (e: Exception) {} }
+            }
+        } else web.addJavascriptInterface(Bridge(), "HXA")
         val hash = intent.getStringExtra("startHash") ?: "kreu"
         val q = if (intent.getBooleanExtra("noOnb", false)) "?noonb" else ""
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html$q#$hash")
@@ -123,6 +134,8 @@ class MainActivity : ComponentActivity() {
     private fun toastJs(msg: String) = js("window.HX&&window.HX.toast&&window.HX.toast(${JSONObject.quote(msg)})")
 
     private fun openExternal(u: Uri) {
+        // security: only normal web links, e-mail and phone; never intent:, file:, content: or javascript:
+        if (u.scheme?.lowercase() !in setOf("https", "http", "mailto", "tel")) return
         try { startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (e: Exception) { Toast.makeText(this, "Nuk u hap lidhja", Toast.LENGTH_SHORT).show() }
     }
@@ -136,7 +149,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun post(json: String) {
             val m = try { JSONObject(json) } catch (e: Exception) { return }
-            runOnUiThread { handle(m) }
+            runOnUiThread { if (web.url?.startsWith("https://appassets.androidplatform.net/") == true) handle(m) }
         }
     }
 
@@ -205,7 +218,7 @@ class MainActivity : ComponentActivity() {
             (function () {
               if (window.HX_APP) return;
               window.HX_APP = true; window.HX_ANDROID = true;
-              var post = function (m) { try { HXA.post(JSON.stringify(m)); } catch (e) {} };
+              var post = function (m) { try { var s = JSON.stringify(m); if (HXA.postMessage) HXA.postMessage(s); else HXA.post(s); } catch (e) {} };
               window.webkit = window.webkit || {}; window.webkit.messageHandlers = { hx: { postMessage: post } };
               var SITE = 'https://hoxhallaret.github.io/';
               var fixUrl = function (s) { return String(s || '').replace(/https:\/\/appassets\.androidplatform\.net\/assets\/www\/[^\s]*/g, SITE); };
