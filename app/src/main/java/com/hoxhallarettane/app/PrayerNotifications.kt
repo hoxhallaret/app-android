@@ -78,6 +78,7 @@ object PrayerNotifications {
         val i = Intent(ctx, PrayerAlarmReceiver::class.java).putExtra("id", id).putExtra("title", it.optString("title"))
             .putExtra("body", it.optString("body")).putExtra("vib", vib).putExtra("hash", it.optString("hash", "namazi"))
             .putExtra("kicker", it.optString("kicker")).putExtra("big", it.optString("big")).putExtra("sub", it.optString("sub"))
+            .putExtra("icon", it.optString("icon"))
         return PendingIntent.getBroadcast(ctx, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
@@ -91,7 +92,7 @@ object PrayerNotifications {
     }
 
     fun show(ctx: Context, id: Int, title: String, body: String, vib: Boolean, hash: String = "namazi",
-             kicker: String = "", big: String = "", sub: String = "") {
+             kicker: String = "", big: String = "", sub: String = "", icon: String = "") {
         createChannels(ctx)
         val open = PendingIntent.getActivity(ctx, 1000 + id,
             Intent(ctx, MainActivity::class.java).putExtra("startHash", hash.ifEmpty { "namazi" }).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -105,6 +106,8 @@ object PrayerNotifications {
             // middle, time and place under it. The system adds the app name and the time above it.
             fun rv(layout: Int) = RemoteViews(ctx.packageName, layout).apply {
                 setTextViewText(R.id.kicker, kicker); setTextViewText(R.id.big, big); setTextViewText(R.id.sub, sub)
+                val res = if (icon.isNotEmpty()) ctx.resources.getIdentifier("notif_$icon", "drawable", ctx.packageName) else 0
+                if (res != 0) setImageViewResource(R.id.picon, res) else setViewVisibility(R.id.picon, android.view.View.INVISIBLE)
             }
             nb.setStyle(NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomContentView(rv(R.layout.notif_prayer))
@@ -127,7 +130,8 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         PrayerNotifications.show(ctx, intent.getIntExtra("id", 0), intent.getStringExtra("title") ?: "Koha e namazit",
             intent.getStringExtra("body") ?: "", intent.getBooleanExtra("vib", false), intent.getStringExtra("hash") ?: "namazi",
-            intent.getStringExtra("kicker") ?: "", intent.getStringExtra("big") ?: "", intent.getStringExtra("sub") ?: "")
+            intent.getStringExtra("kicker") ?: "", intent.getStringExtra("big") ?: "", intent.getStringExtra("sub") ?: "",
+            intent.getStringExtra("icon") ?: "")
     }
 }
 

@@ -12,11 +12,11 @@
             android:singleLine="true" android:gravity="center" />
         <TextView android:id="@+id/big" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
-            android:textSize="16sp" android:includeFontPadding="false" android:textStyle="bold" android:singleLine="true" android:gravity="center" />
+            android:textSize="16sp" android:includeFontPadding="false" android:fontFamily="sans-serif-black" android:shadowColor="#AAF07D1F" android:shadowRadius="9" android:shadowDx="0" android:shadowDy="0" android:singleLine="true" android:gravity="center" />
         <TextView android:id="@+id/sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textAppearance="@style/TextAppearance.Compat.Notification"
             android:textSize="11sp" android:includeFontPadding="false" android:singleLine="true" android:gravity="center" />
     </LinearLayout>
-    <!-- same width as the logo, so the text stays exactly in the middle -->
-    <FrameLayout android:layout_width="36dp" android:layout_height="1dp" />
+    <!-- the prayer's own icon (same icons as the prayer times in the app); same width as the logo, so the text stays centred -->
+    <ImageView android:id="@+id/picon" android:layout_width="36dp" android:layout_height="36dp" android:scaleType="fitCenter" android:contentDescription="@null" />
 </LinearLayout>
