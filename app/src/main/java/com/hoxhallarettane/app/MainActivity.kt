@@ -115,7 +115,8 @@ class MainActivity : ComponentActivity() {
             }
         } else web.addJavascriptInterface(Bridge(), "HXA")
         val hash = intent.getStringExtra("startHash") ?: "kreu"
-        val q = if (intent.getBooleanExtra("noOnb", false)) "?noonb" else ""
+        // noOnb / ci = automatic tests in GitHub's emulators: skip the welcome screens and do not count as a user
+        val q = if (intent.getBooleanExtra("noOnb", false)) "?noonb" else if (intent.getBooleanExtra("ci", false)) "?ci" else ""
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html$q#$hash")
         if (!intent.getBooleanExtra("noOnb", false)) checkWebView()
 

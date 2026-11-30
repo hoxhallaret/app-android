@@ -34,11 +34,11 @@ shot() { adb exec-out screencap -p > "$S/$1.png" 2>/dev/null || true; }
 open() { adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity --es startHash "$1" --ez noOnb true >/dev/null; sleep "${2:-16}"; }
 
 adb logcat -c
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 30; shot 0-hapja-e-pare
+adb shell am start -n $PKG/.MainActivity --ez ci true >/dev/null; sleep 30; shot 0-hapja-e-pare
 for h in kreu namazi hadithe kuran mushaf duate dhikri kibla video; do open $h; shot $h; done
 adb shell input swipe 500 1600 500 500 400; sleep 3; shot video-poshte
 adb shell settings put system font_scale 1.3; open kreu; shot kreu-shkronja-1.3; adb shell settings put system font_scale 1.0
-open kreu 8; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot kthim-ne-aplikacion
+open kreu 8; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -n $PKG/.MainActivity --ez ci true >/dev/null; sleep 6; shot kthim-ne-aplikacion
 
 adb logcat -d > $S/logcat.txt 2>/dev/null || true
 grep -iE "CONSOLE|chromium.*(error|uncaught)" $S/logcat.txt | tail -200 > $S/console.txt || true
