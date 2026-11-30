@@ -64,7 +64,24 @@ class MainActivity : ComponentActivity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
         web = WebView(this)
-        setContentView(web)
+        // Android 15+ always draws apps edge-to-edge (behind the clock and the bottom bar). Keep the page inside
+        // them with padding (system bars, camera cut-out, keyboard); the strips behind the bars stay dark as before.
+        // Android 6-14 are not touched: there the system already keeps the page between the bars.
+        val root = android.widget.FrameLayout(this)
+        root.setBackgroundColor(Color.parseColor("#130F0B"))
+        root.addView(web, android.widget.FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
+        if (Build.VERSION.SDK_INT >= 35) {
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+                val t = androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+                val bars = insets.getInsets(t)
+                val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
+                v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+                androidx.core.view.WindowInsetsCompat.CONSUMED
+            }
+            androidx.core.view.WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = false
+            androidx.core.view.WindowCompat.getInsetsController(window, root).isAppearanceLightNavigationBars = false
+        }
         web.setBackgroundColor(Color.parseColor("#130F0B"))
         with(web.settings) {
             javaScriptEnabled = true
