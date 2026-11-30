@@ -36,7 +36,7 @@ shot() { timeout 40 adb emu screenrecord screenshot "$PWD/$S/$1.png" >/dev/null 
   [ -s "$S/$1.png" ] || { timeout 40 adb shell screencap -p /sdcard/hx.png >/dev/null 2>&1; timeout 40 adb pull /sdcard/hx.png "$S/$1.png" >/dev/null 2>&1; } || true; }
 open() { adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity --es startHash "$1" --ez noOnb true >/dev/null; sleep "${2:-16}"; }
 # page state written by the app itself (only in test launches): which view is shown, JS errors
-state() { timeout 30 adb logcat -d -s HXDEBUG:I 2>/dev/null | tail -1 | sed "s/^.*HXDEBUG: /$1: /" >> $S/state.txt; }
+state() { timeout 30 adb logcat -d -s HXDEBUG:I 2>/dev/null | tail -1 | sed "s/^.*HXDEBUG *: /$1: /" >> $S/state.txt; }
 
 adb logcat -c
 shot 00-para-aplikacionit; sleep 20
@@ -51,6 +51,11 @@ open kreu; nudge; shot kreu-pas-levizjes; state kreu-pas-levizjes
 adb shell svc wifi disable; adb shell svc data disable; sleep 5
 for h in mushaf-300 namazi hadithe duate dhikri; do open $h; nudge; shot pa-internet-$h; state pa-internet-$h; done
 adb shell svc wifi enable; adb shell svc data enable
+# the counter and the Qur'an page must survive closing the app at once (like swiping it away from recent apps)
+open numeruesi; for i in 1 2 3 4 5; do adb shell input tap 541 1694; sleep 0.4; done; sleep 1; shot numeruesi-5-prekje
+adb shell am force-stop $PKG; open numeruesi; shot numeruesi-pas-mbylljes; state numeruesi-pas-mbylljes
+open kuran; shot kurani-pas-mbylljes; state kurani-pas-mbylljes
+echo "after closing: $(grep -E '^numeruesi-pas-mbylljes' $S/state.txt | grep -o 'cn=[^ ]*') $(grep -E '^kurani-pas-mbylljes' $S/state.txt | grep -o 'mp=[^ ]*')" | tee -a $S/RESULT.txt
 adb shell input swipe 500 1600 500 500 400; sleep 3; shot video-poshte
 adb shell settings put system font_scale 1.3; open kreu; shot kreu-shkronja-1.3; adb shell settings put system font_scale 1.0
 open kreu 8; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -n $PKG/.MainActivity --ez ci true >/dev/null; sleep 6; shot kthim-ne-aplikacion

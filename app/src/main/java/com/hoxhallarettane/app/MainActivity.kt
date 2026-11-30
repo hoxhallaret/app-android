@@ -309,6 +309,7 @@ class MainActivity : ComponentActivity() {
                 ' mid=' + (mid ? (mid.id || mid.className || mid.tagName).toString().slice(0, 30) : '-') +
                 ' onb=' + (onb ? (onb.hidden ? 'hidden' : 'shown') : 'no') +
                 ' html=' + document.documentElement.className + ' wv=' + (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] +
+                ' cn=' + localStorage.getItem('hx-cn') + ' mp=' + localStorage.getItem('hx-mPage') + ' pal=' + localStorage.getItem('hx-pal') +
                 ' err=' + JSON.stringify((window.__errs || []).slice(0, 5));
             })()
         """.trimIndent()
