@@ -47,6 +47,10 @@ state hapja-e-pare
 nudge() { adb shell input swipe 540 1500 540 1150 400; sleep 1; adb shell input swipe 540 1150 540 1500 400; sleep 3; }
 for h in kreu namazi hadithe kuran mushaf duate dhikri kibla video; do open $h; shot $h; state $h; done
 open kreu; nudge; shot kreu-pas-levizjes; state kreu-pas-levizjes
+# no internet (airplane mode): Qur'an, prayer times, hadiths, prayers and dhikr must still work
+adb shell svc wifi disable; adb shell svc data disable; sleep 5
+for h in mushaf-300 namazi hadithe duate dhikri; do open $h; nudge; shot pa-internet-$h; state pa-internet-$h; done
+adb shell svc wifi enable; adb shell svc data enable
 adb shell input swipe 500 1600 500 500 400; sleep 3; shot video-poshte
 adb shell settings put system font_scale 1.3; open kreu; shot kreu-shkronja-1.3; adb shell settings put system font_scale 1.0
 open kreu 8; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -n $PKG/.MainActivity --ez ci true >/dev/null; sleep 6; shot kthim-ne-aplikacion
