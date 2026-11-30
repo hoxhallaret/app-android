@@ -41,7 +41,10 @@ state() { timeout 30 adb logcat -d -s HXDEBUG:I 2>/dev/null | tail -1 | sed "s/^
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity --ez ci true >/dev/null; sleep 30; shot 0-hapja-e-pare
 state hapja-e-pare
+# a tiny scroll down/up before the second picture forces old WebViews in the emulator to repaint
+nudge() { adb shell input swipe 540 1300 540 1240 150; sleep 1; adb shell input swipe 540 1240 540 1300 150; sleep 3; }
 for h in kreu namazi hadithe kuran mushaf duate dhikri kibla video; do open $h; shot $h; state $h; done
+open kreu; nudge; shot kreu-pas-levizjes; state kreu-pas-levizjes
 adb shell input swipe 500 1600 500 500 400; sleep 3; shot video-poshte
 adb shell settings put system font_scale 1.3; open kreu; shot kreu-shkronja-1.3; adb shell settings put system font_scale 1.0
 open kreu 8; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -n $PKG/.MainActivity --ez ci true >/dev/null; sleep 6; shot kthim-ne-aplikacion

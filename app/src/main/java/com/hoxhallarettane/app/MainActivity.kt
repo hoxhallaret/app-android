@@ -287,7 +287,9 @@ class MainActivity : ComponentActivity() {
               var on = [].slice.call(document.querySelectorAll('.view')).filter(function (x) { return x.classList.contains('on'); })
                 .map(function (x) { var c = getComputedStyle(x); return x.id + '/h' + x.offsetHeight + '/' + c.display + '/o' + c.opacity; });
               var onb = document.querySelector('.onb');
-              return 'hash=' + location.hash + ' on=' + (on.join(',') || 'none') +
+              var mid = document.elementFromPoint(innerWidth / 2, innerHeight / 3);
+              return 'hash=' + location.hash + ' on=' + (on.join(',') || 'none') + ' y=' + Math.round(pageYOffset) +
+                ' mid=' + (mid ? (mid.id || mid.className || mid.tagName).toString().slice(0, 30) : '-') +
                 ' onb=' + (onb ? (onb.hidden ? 'hidden' : 'shown') : 'no') +
                 ' html=' + document.documentElement.className + ' wv=' + (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] +
                 ' err=' + JSON.stringify((window.__errs || []).slice(0, 5));
