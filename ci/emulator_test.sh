@@ -39,6 +39,8 @@ open() { adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity 
 state() { timeout 30 adb logcat -d -s HXDEBUG:I 2>/dev/null | tail -1 | sed "s/^.*HXDEBUG: /$1: /" >> $S/state.txt; }
 
 adb logcat -c
+shot 00-para-aplikacionit; sleep 20
+adb get-state >/dev/null 2>&1 && echo "emulator alive before the app" || fail "the emulator stopped before the app was opened"
 adb shell am start -n $PKG/.MainActivity --ez ci true >/dev/null; sleep 30; shot 0-hapja-e-pare
 state hapja-e-pare
 # a tiny scroll down/up before the second picture forces old WebViews in the emulator to repaint

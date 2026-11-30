@@ -109,7 +109,7 @@ jobs:
           ram-size: 3072M
           disk-size: 6000M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -feature -Vulkan
+          emulator-options: -no-window -gpu ${{ matrix.api >= 33 && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none -feature -Vulkan
           script: bash ci/emulator_test.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
