@@ -24,6 +24,18 @@ jobs:
             --exclude 'sitemap.xml' --exclude 'robots.txt' --exclude 'CNAME' site/ app/src/main/assets/www/
           du -sh app/src/main/assets/www
 
+      # Old phones: the same page must work on every Android 6-15 WebView. Fallbacks are added ONLY in the app's copy:
+      # CSS (flex gap, aspect-ratio, clamp/min/max, inset, color-mix ...) and JavaScript lowered to Chrome 58 syntax.
+      - name: Make the page work on old WebViews (Android 6-9)
+        run: |
+          set -e
+          python3 tools/oldwebview.py app/src/main/assets/www/style.css
+          for f in $(find app/src/main/assets/www -name '*.js'); do
+            npx -y esbuild@0.24.0 "$f" --target=chrome58 --charset=utf8 --legal-comments=inline --log-level=warning --outfile="$f.tmp"
+            mv "$f.tmp" "$f"
+          done
+          node -e "for (const f of require('child_process').execSync('find app/src/main/assets/www -name *.js').toString().trim().split('\n')) new Function(require('fs').readFileSync(f,'utf8'))" && echo "all JS parses"
+
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
 
@@ -65,66 +77,36 @@ jobs:
             out/Hoxhallaret.apk
             app/build/outputs/bundle/release/*.aab
 
-      - name: Enable KVM for the emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-
-      - name: Screenshots on an Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 31
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          cores: 3
-          ram-size: 4096M
-          heap-size: 576M
-          disk-size: 6000M
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            mkdir -p shots
-            adb wait-for-device; for i in $(seq 1 60); do adb shell getprop sys.boot_completed | grep -q 1 && break; sleep 3; done; sleep 15
-            curl -sL -o prev.apk https://github.com/hoxhallaret/app-android/releases/download/test-1/Hoxhallaret.apk; for i in 1 2 3; do adb install prev.apk && break; sleep 15; done; ok=0; for i in 1 2 3 4; do if adb install -r out/Hoxhallaret.apk; then ok=1; break; fi; sleep 15; done; [ $ok = 1 ] || { echo "UPDATE OVER THE PUBLISHED APK FAILED"; exit 1; }; adb shell dumpsys package com.hoxhallarettane.app | grep -m2 "versionCode\|flags="
-            adb logcat -c; adb shell am start -n com.hoxhallarettane.app/.MainActivity; sleep 25; adb exec-out screencap -p > shots/0-hapat-e-pare.png || true; adb shell input tap 540 1500; sleep 3; adb exec-out screencap -p > shots/0-hapi-1.png || true; adb logcat -d -t 400 > shots/logcat.txt || true
-            for h in kreu namazi duate mushaf hadithe dhikri kibla; do adb shell am force-stop com.hoxhallarettane.app; adb shell am start -n com.hoxhallarettane.app/.MainActivity --es startHash $h --ez noOnb true; sleep 14; adb exec-out screencap -p > shots/$h.png || true; done; adb shell settings put system font_scale 1.3; adb shell am force-stop com.hoxhallarettane.app; adb shell am start -n com.hoxhallarettane.app/.MainActivity --es startHash kreu --ez noOnb true; sleep 14; adb exec-out screencap -p > shots/kreu-shkronja-1.3.png || true; adb shell settings put system font_scale 1.0; adb logcat -d | grep -iE "CONSOLE|chromium|AndroidRuntime|FATAL|hoxhallar" | tail -200 > shots/console.txt || true
-            ls -la shots
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: screenshots, path: shots }
-
-  old-android:
-    # the same APK on an old phone (Android 7.0, API 24) — minSdk is 23
+  test:
+    # every Android version from 6 to 15: update over the published APK, no crash, no JS error, screenshots
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [23, 24, 26, 28, 29, 30, 31, 33, 34, 35]
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: android-builds, path: out }
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Screenshots on Android 7
+      - name: Android API ${{ matrix.api }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 24
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          profile: pixel_2
+          profile: pixel_4
+          cores: 3
           ram-size: 3072M
+          disk-size: 6000M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            mkdir -p shots_old
-            adb wait-for-device; for i in $(seq 1 60); do adb shell getprop sys.boot_completed | grep -q 1 && break; sleep 3; done; sleep 15
-            for i in $(seq 1 40); do adb shell pm path android | grep -q package && break; sleep 5; done; sleep 20
-            APK=$(find out -name '*.apk' | head -1); for i in 1 2 3; do timeout 240 adb install -r "$APK" && break; sleep 20; done
-            adb shell am start -n com.hoxhallarettane.app/.MainActivity; sleep 30; adb exec-out screencap -p > shots_old/0-start.png || true
-            for h in kreu namazi mushaf; do adb shell am force-stop com.hoxhallarettane.app; adb shell am start -n com.hoxhallarettane.app/.MainActivity --es startHash $h --ez noOnb true; sleep 20; adb exec-out screencap -p > shots_old/$h.png || true; done
-            adb logcat -d -t 300 > shots_old/logcat.txt || true
+          script: bash ci/emulator_test.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: screenshots-android7, path: shots_old }
+        with: { name: 'shots-api-${{ matrix.api }}', path: shots }

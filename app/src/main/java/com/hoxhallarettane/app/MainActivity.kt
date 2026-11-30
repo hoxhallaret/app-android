@@ -117,8 +117,39 @@ class MainActivity : ComponentActivity() {
         val hash = intent.getStringExtra("startHash") ?: "kreu"
         val q = if (intent.getBooleanExtra("noOnb", false)) "?noonb" else ""
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html$q#$hash")
+        if (!intent.getBooleanExtra("noOnb", false)) checkWebView()
 
         onBackPressedDispatcher.addCallback(this) { if (web.canGoBack()) web.goBack() else finish() }
+    }
+
+    // Old phones that never updated "Android System WebView" (the browser engine inside the app): the page has
+    // fallbacks down to old versions, but a really old engine is slow and can still show things wrong, so we ask
+    // (at most every 3 days) to update it for free from Play Store. On Android 7-9 the engine is Chrome itself.
+    private fun checkWebView() {
+        try {
+            val pkg = WebViewCompat.getCurrentWebViewPackage(this) ?: return
+            val major = pkg.versionName?.substringBefore('.')?.toIntOrNull() ?: return
+            if (major >= MIN_WEBVIEW) return
+            val p = getSharedPreferences("wv", MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            if (now - p.getLong("asked", 0L) < 3L * 86_400_000L) return
+            p.edit().putLong("asked", now).apply()
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Përditëso motorin e faqeve")
+                .setMessage("Telefoni yt ka një version shumë të vjetër të \"Android System WebView\" ($major). " +
+                    "Që aplikacioni të shfaqet pa probleme, përditësoje falas nga Play Store.\n\n" +
+                    "Обнови го „Android System WebView“ од Play Store за апликацијата да работи без проблеми.")
+                .setPositiveButton("Përditëso") { _, _ -> openStore(pkg.packageName) }
+                .setNegativeButton("Më vonë", null)
+                .show()
+        } catch (e: Exception) {}
+    }
+
+    private fun openStore(id: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id"))) }
+        catch (e: Exception) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$id"))) } catch (e2: Exception) {}
+        }
     }
 
     // coming back from the settings (e.g. "Alarms & reminders" allowed): arm the alarms again, now exact
@@ -213,6 +244,9 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Below this WebView/Chrome version the app asks to update the engine (still works without it). */
+        const val MIN_WEBVIEW = 70
+
         /** Injected before the site's scripts: same contract as the iPhone app (window.webkit.messageHandlers.hx). */
         val BRIDGE_JS = """
             (function () {
