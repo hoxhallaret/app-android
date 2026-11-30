@@ -31,7 +31,9 @@ inst prev.apk "" || echo "::warning::could not install the published APK first (
 inst "$APK" "-r" || fail "update over the published APK failed"
 adb shell dumpsys package $PKG | grep -m2 "versionCode\|flags=" | tee -a $S/webview.txt
 
-shot() { timeout 40 adb shell screencap -p /sdcard/hx.png >/dev/null 2>&1; timeout 40 adb pull /sdcard/hx.png "$S/$1.png" >/dev/null 2>&1 || true; }
+# screenshot taken by the emulator itself (in-guest screencap kills the API 33+ emulators); fallback: screencap
+shot() { timeout 40 adb emu screenrecord screenshot "$PWD/$S/$1.png" >/dev/null 2>&1
+  [ -s "$S/$1.png" ] || { timeout 40 adb shell screencap -p /sdcard/hx.png >/dev/null 2>&1; timeout 40 adb pull /sdcard/hx.png "$S/$1.png" >/dev/null 2>&1; } || true; }
 open() { adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity --es startHash "$1" --ez noOnb true >/dev/null; sleep "${2:-16}"; }
 # page state written by the app itself (only in test launches): which view is shown, JS errors
 state() { timeout 30 adb logcat -d -s HXDEBUG:I 2>/dev/null | tail -1 | sed "s/^.*HXDEBUG: /$1: /" >> $S/state.txt; }
@@ -57,6 +59,8 @@ if ! grep -q "blocked wv=" $S/state.txt; then
   grep -E "/o0\.[0-9]" $S/state.txt && fail "a screen stayed half transparent"
 fi
 cat $S/state.txt
+for f in 0-hapja-e-pare kreu namazi mushaf; do [ -s "$S/$f.png" ] || fail "no screenshot of $f (emulator lost?)"; done
+adb get-state >/dev/null 2>&1 || fail "the emulator stopped during the test"
 if grep -E "Uncaught" $S/console.txt | grep -q "appassets"; then fail "JavaScript error in the page"; grep -E "Uncaught" $S/console.txt | head -5; fi
 [ $FAILED = 0 ] && echo "OK" >> $S/RESULT.txt
 ls -la $S

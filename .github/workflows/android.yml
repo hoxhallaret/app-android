@@ -2,7 +2,11 @@ name: Android build + screenshots
 on:
   push:
     branches: [main]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      apis:
+        description: 'Android API levels to test (JSON list)'
+        default: '[23, 24, 26, 28, 29, 30, 31, 33, 34, 35]'
 
 jobs:
   build:
@@ -85,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [23, 24, 26, 28, 29, 30, 31, 33, 34, 35]
+        api: ${{ fromJSON(github.event.inputs.apis || '[23, 24, 26, 28, 29, 30, 31, 33, 34, 35]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
