@@ -13,6 +13,7 @@ adb root; sleep 6; adb wait-for-device; sleep 5        # root: lets the test cal
 adb install -r "$(find out -name Hoxhallaret.apk | head -1)" | tail -1
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb shell settings put system screen_off_timeout 600000
+adb shell locksettings set-disabled false 2>/dev/null || true     # a normal (swipe) lock screen, like a real phone
 # the same broadcast the alarm sends at prayer time (texts as namazi.js builds them)
 cat > n.sh <<'EOF'
 am broadcast -n com.hoxhallarettane.app/.PrayerAlarmReceiver --ei id 1 --es title "Koha e Akshamit" --es body "16:16 · Strugë" --ez vib true --es hash namazi
@@ -27,7 +28,7 @@ adb shell sh /data/local/tmp/n.sh; sleep 1.5; shot 1-duke-perdorur-telefonin
 sleep 8; adb shell cmd statusbar expand-notifications; sleep 3; shot 2-lista-e-njoftimeve
 adb shell cmd statusbar collapse; sleep 2
 adb shell cmd notification cancel_all 2>/dev/null; adb shell service call notification 1 >/dev/null 2>&1
-adb shell input keyevent KEYCODE_SLEEP; sleep 4
+adb shell input keyevent KEYCODE_SLEEP; sleep 6
 adb shell sh /data/local/tmp/n.sh; sleep 1; adb shell sh /data/local/tmp/d.sh; sleep 3
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4; shot 3-ekrani-i-fikur
 ls -la $S
