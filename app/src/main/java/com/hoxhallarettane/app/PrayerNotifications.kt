@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.widget.RemoteViews
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -65,7 +66,7 @@ object PrayerNotifications {
             val it = items.getJSONObject(i)
             val at = it.optLong("at") * 1000
             if (at <= now) continue
-            val pi = pending(ctx, n, it.optString("title"), it.optString("body"), vib, it.optString("hash", "namazi"))
+            val pi = pending(ctx, n, it, vib)
             // exact, also when the phone sleeps (Doze); without the permission: the closest Android allows
             if (canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
@@ -73,8 +74,10 @@ object PrayerNotifications {
         }
     }
 
-    private fun pending(ctx: Context, id: Int, title: String, body: String, vib: Boolean, hash: String): PendingIntent {
-        val i = Intent(ctx, PrayerAlarmReceiver::class.java).putExtra("id", id).putExtra("title", title).putExtra("body", body).putExtra("vib", vib).putExtra("hash", hash)
+    private fun pending(ctx: Context, id: Int, it: JSONObject, vib: Boolean): PendingIntent {
+        val i = Intent(ctx, PrayerAlarmReceiver::class.java).putExtra("id", id).putExtra("title", it.optString("title"))
+            .putExtra("body", it.optString("body")).putExtra("vib", vib).putExtra("hash", it.optString("hash", "namazi"))
+            .putExtra("kicker", it.optString("kicker")).putExtra("big", it.optString("big")).putExtra("sub", it.optString("sub"))
         return PendingIntent.getBroadcast(ctx, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
@@ -87,7 +90,8 @@ object PrayerNotifications {
         }
     }
 
-    fun show(ctx: Context, id: Int, title: String, body: String, vib: Boolean, hash: String = "namazi") {
+    fun show(ctx: Context, id: Int, title: String, body: String, vib: Boolean, hash: String = "namazi",
+             kicker: String = "", big: String = "", sub: String = "") {
         createChannels(ctx)
         val open = PendingIntent.getActivity(ctx, 1000 + id,
             Intent(ctx, MainActivity::class.java).putExtra("startHash", hash.ifEmpty { "namazi" }).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -96,7 +100,18 @@ object PrayerNotifications {
             .setSmallIcon(R.drawable.ic_stat_namaz)
             .setColor(0xFFF07D1F.toInt())
             .setContentTitle(title).setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        if (big.isNotEmpty()) {
+            // our own look (user's design, 30 Nov): the logo, small "EZANI PO THËRRET", the prayer's name big in the
+            // middle, time and place under it. The system adds the app name and the time above it.
+            fun rv(layout: Int) = RemoteViews(ctx.packageName, layout).apply {
+                setTextViewText(R.id.kicker, kicker); setTextViewText(R.id.big, big); setTextViewText(R.id.sub, sub)
+            }
+            nb.setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(rv(R.layout.notif_prayer))
+                .setCustomHeadsUpContentView(rv(R.layout.notif_prayer))
+                .setCustomBigContentView(rv(R.layout.notif_prayer_big))
+        } else nb.setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        nb
             .setAutoCancel(true).setContentIntent(open)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)          // full text on the lock screen
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -111,7 +126,8 @@ object PrayerNotifications {
 class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         PrayerNotifications.show(ctx, intent.getIntExtra("id", 0), intent.getStringExtra("title") ?: "Koha e namazit",
-            intent.getStringExtra("body") ?: "", intent.getBooleanExtra("vib", false), intent.getStringExtra("hash") ?: "namazi")
+            intent.getStringExtra("body") ?: "", intent.getBooleanExtra("vib", false), intent.getStringExtra("hash") ?: "namazi",
+            intent.getStringExtra("kicker") ?: "", intent.getStringExtra("big") ?: "", intent.getStringExtra("sub") ?: "")
     }
 }
 

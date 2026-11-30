@@ -16,10 +16,10 @@ adb shell settings put system screen_off_timeout 600000
 adb shell locksettings set-disabled false 2>/dev/null || true     # a normal (swipe) lock screen, like a real phone
 # the same broadcast the alarm sends at prayer time (texts as namazi.js builds them)
 cat > n.sh <<'EOF'
-am broadcast -n com.hoxhallarettane.app/.PrayerAlarmReceiver --ei id 1 --es title "Koha e Akshamit" --es body "16:16 · Strugë" --ez vib true --es hash namazi
+am broadcast -n com.hoxhallarettane.app/.PrayerAlarmReceiver --ei id 1 --es title "🌇 Akshami 16:16" --es body "Ezani po thërret · Strugë" --es kicker "EZANI PO THËRRET" --es big "Akshami" --es sub "16:16 · Strugë" --ez vib true --es hash namazi
 EOF
 cat > d.sh <<'EOF'
-am broadcast -n com.hoxhallarettane.app/.PrayerAlarmReceiver --ei id 2 --es title "Dhikri i mbrëmjes" --es body "Pas 30 minutash hyn Akshami (16:16). Koha për dhikrin e mbrëmjes." --ez vib true --es hash dhikri
+am broadcast -n com.hoxhallarettane.app/.PrayerAlarmReceiver --ei id 2 --es title "🌇 Dhikri i mbrëmjes" --es body "Pas 30 minutash hyn Akshami (16:16). Koha për dhikrin e mbrëmjes." --es kicker "PAS 30 MINUTASH AKSHAMI" --es big "Dhikri i mbrëmjes" --es sub "Akshami hyn në 16:16" --ez vib true --es hash dhikri
 EOF
 adb push n.sh /data/local/tmp/n.sh >/dev/null; adb push d.sh /data/local/tmp/d.sh >/dev/null
 
