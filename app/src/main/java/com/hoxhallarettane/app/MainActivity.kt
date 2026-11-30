@@ -117,11 +117,20 @@ class MainActivity : ComponentActivity() {
         val hash = intent.getStringExtra("startHash") ?: "kreu"
         // noOnb / ci = automatic tests in GitHub's emulators: skip the welcome screens and do not count as a user
         val q = if (intent.getBooleanExtra("noOnb", false)) "?noonb" else if (intent.getBooleanExtra("ci", false)) "?ci" else ""
-        web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html$q#$hash")
-        if (!intent.getBooleanExtra("noOnb", false)) checkWebView()
+        val wv = webViewMajor()
+        if (wv in 1 until MIN_RUNNABLE) {
+            // the engine is too old to run the page at all (Android 6 that never updated WebView): a clear screen
+            // with one button instead of an empty page. After the update the app opens normally (onResume).
+            blockedWv = wv
+            android.util.Log.i("HXDEBUG", "blocked wv=$wv")
+            showUpdateWebView(wv, blocking = true)
+        } else {
+            web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html$q#$hash")
+            if (!intent.getBooleanExtra("noOnb", false)) checkWebView()
+        }
         // Automatic tests only (GitHub emulators start the app with noOnb / ci): after 12 s write the page state
         // (which screen is shown, its height, JavaScript errors) to the log, where the test reads it.
-        if (intent.getBooleanExtra("noOnb", false) || intent.getBooleanExtra("ci", false)) {
+        if (blockedWv == 0 && (intent.getBooleanExtra("noOnb", false) || intent.getBooleanExtra("ci", false))) {
             web.postDelayed({
                 web.evaluateJavascript(STATE_JS) { r -> android.util.Log.i("HXDEBUG", r ?: "null") }
             }, 12_000)
@@ -133,23 +142,35 @@ class MainActivity : ComponentActivity() {
     // Old phones that never updated "Android System WebView" (the browser engine inside the app): the page has
     // fallbacks down to old versions, but a really old engine is slow and can still show things wrong, so we ask
     // (at most every 3 days) to update it for free from Play Store. On Android 7-9 the engine is Chrome itself.
+    private fun webViewMajor(): Int = try {
+        WebViewCompat.getCurrentWebViewPackage(this)?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
+    } catch (e: Exception) { 0 }
+
+    private var blockedWv = 0
+
     private fun checkWebView() {
+        val major = webViewMajor()
+        if (major == 0 || major >= MIN_WEBVIEW) return
+        val p = getSharedPreferences("wv", MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - p.getLong("asked", 0L) < 3L * 86_400_000L) return
+        p.edit().putLong("asked", now).apply()
+        showUpdateWebView(major, blocking = false)
+    }
+
+    private fun showUpdateWebView(major: Int, blocking: Boolean) {
         try {
-            val pkg = WebViewCompat.getCurrentWebViewPackage(this) ?: return
-            val major = pkg.versionName?.substringBefore('.')?.toIntOrNull() ?: return
-            if (major >= MIN_WEBVIEW) return
-            val p = getSharedPreferences("wv", MODE_PRIVATE)
-            val now = System.currentTimeMillis()
-            if (now - p.getLong("asked", 0L) < 3L * 86_400_000L) return
-            p.edit().putLong("asked", now).apply()
-            android.app.AlertDialog.Builder(this)
+            val pkg = WebViewCompat.getCurrentWebViewPackage(this)?.packageName ?: "com.google.android.webview"
+            val b = android.app.AlertDialog.Builder(this)
                 .setTitle("Përditëso motorin e faqeve")
-                .setMessage("Telefoni yt ka një version shumë të vjetër të \"Android System WebView\" ($major). " +
-                    "Që aplikacioni të shfaqet pa probleme, përditësoje falas nga Play Store.\n\n" +
-                    "Обнови го „Android System WebView“ од Play Store за апликацијата да работи без проблеми.")
-                .setPositiveButton("Përditëso") { _, _ -> openStore(pkg.packageName) }
-                .setNegativeButton("Më vonë", null)
-                .show()
+                .setMessage((if (blocking) "Aplikacioni nuk mund të hapet, sepse telefoni yt ka" else "Telefoni yt ka") +
+                    " një version shumë të vjetër të \"Android System WebView\" ($major). " +
+                    "Përditësoje falas nga Play Store" + (if (blocking) ", pastaj hape përsëri aplikacionin." else ", që aplikacioni të shfaqet pa probleme.") +
+                    "\n\nОбнови го „Android System WebView“ од Play Store за апликацијата да работи без проблеми.")
+                .setPositiveButton("Përditëso") { _, _ -> openStore(pkg) }
+            if (blocking) b.setCancelable(false).setNegativeButton("Mbyll") { _, _ -> finish() }
+            else b.setNegativeButton("Më vonë", null)
+            b.show()
         } catch (e: Exception) {}
     }
 
@@ -161,7 +182,10 @@ class MainActivity : ComponentActivity() {
     }
 
     // coming back from the settings (e.g. "Alarms & reminders" allowed): arm the alarms again, now exact
-    override fun onResume() { super.onResume(); PrayerNotifications.arm(this) }
+    override fun onResume() {
+        super.onResume(); PrayerNotifications.arm(this)
+        if (blockedWv > 0 && webViewMajor() >= MIN_RUNNABLE) recreate()   // WebView was just updated
+    }
 
     /** versionCode of this APK (= GitHub build number); the site compares it with app/android.json to offer the update. */
     private fun appVersion(): Long = try {
@@ -254,6 +278,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Below this WebView/Chrome version the app asks to update the engine (still works without it). */
         const val MIN_WEBVIEW = 70
+        /** Below this the page cannot run at all (its code needs Chrome 58+, CSS variables need 49+). */
+        const val MIN_RUNNABLE = 58
 
         /** Page state for the automatic tests (read-only: it changes nothing on the page). */
         val STATE_JS = """

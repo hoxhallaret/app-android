@@ -48,8 +48,14 @@ timeout 90 adb logcat -d > $S/logcat.txt 2>/dev/null || true
 timeout 30 adb logcat -b crash -d > $S/crash.txt 2>/dev/null || true
 grep -iE "CONSOLE|chromium.*(error|uncaught)" $S/logcat.txt | tail -200 > $S/console.txt || true
 if cat $S/crash.txt $S/logcat.txt | grep -A3 "FATAL EXCEPTION" | grep -q "$PKG"; then fail "the app crashed (FATAL EXCEPTION)"; grep -A15 "FATAL EXCEPTION" $S/crash.txt | head -30; fi
-if grep -q "err=\[[^]]" $S/state.txt; then fail "JavaScript error in the page"; grep "err=" $S/state.txt | head -5; fi
-if grep -E "^(kreu|hapja-e-pare): " $S/state.txt | grep -q "on=none"; then fail "a screen stayed empty"; fi
+if grep -q "blocked wv=" $S/state.txt; then
+  echo "old WebView on this emulator: the app shows the 'update Android System WebView' screen (expected)" | tee -a $S/RESULT.txt
+  grep -q "blocked wv=" $S/state.txt && [ -s "$S/0-hapja-e-pare.png" ] || fail "update screen missing"
+elif grep -q "err=\[[^]]" $S/state.txt; then fail "JavaScript error in the page"; grep "err=" $S/state.txt | head -5; fi
+if ! grep -q "blocked wv=" $S/state.txt; then
+  grep -E "^(kreu|hapja-e-pare): " $S/state.txt | grep -q "on=none" && fail "a screen stayed empty"
+  grep -E "/o0\.[0-9]" $S/state.txt && fail "a screen stayed half transparent"
+fi
 cat $S/state.txt
 if grep -E "Uncaught" $S/console.txt | grep -q "appassets"; then fail "JavaScript error in the page"; grep -E "Uncaught" $S/console.txt | head -5; fi
 [ $FAILED = 0 ] && echo "OK" >> $S/RESULT.txt
