@@ -44,7 +44,7 @@ adb get-state >/dev/null 2>&1 && echo "emulator alive before the app" || fail "t
 adb shell am start -n $PKG/.MainActivity --ez ci true >/dev/null; sleep 30; shot 0-hapja-e-pare
 state hapja-e-pare
 # a tiny scroll down/up before the second picture forces old WebViews in the emulator to repaint
-nudge() { adb shell input swipe 540 1500 540 1150 400; sleep 1; adb shell input swipe 540 1150 540 1500 400; sleep 3; }
+nudge() { adb shell input swipe 40 1700 40 1350 300; sleep 1; adb shell input swipe 40 1350 40 1700 300; sleep 3; }
 for h in kreu namazi hadithe kuran mushaf duate dhikri kibla video; do open $h; shot $h; state $h; done
 open kreu; nudge; shot kreu-pas-levizjes; state kreu-pas-levizjes
 # no internet (airplane mode): Qur'an, prayer times, hadiths, prayers and dhikr must still work
