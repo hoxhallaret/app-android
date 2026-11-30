@@ -25,24 +25,32 @@ echo "== WebView on this emulator"
 
 echo "== update over the published APK"
 curl -sL -o prev.apk https://github.com/hoxhallaret/app-android/releases/download/test-1/Hoxhallaret.apk
-for i in 1 2 3; do timeout 300 adb install prev.apk && break; sleep 20; done
-ok=0; for i in 1 2 3 4; do if timeout 300 adb install -r "$APK"; then ok=1; break; fi; sleep 20; done
-[ $ok = 1 ] || fail "update over the published APK failed"
+# old adb/pm return exit code 0 even on failure: trust only the word "Success"
+inst() { for i in 1 2 3 4 5 6; do out=$(timeout 300 adb install $2 "$1" 2>&1); echo "$out" | tail -2; echo "$out" | grep -q "^Success" && return 0; sleep 30; done; return 1; }
+inst prev.apk "" || echo "::warning::could not install the published APK first (API $API)"
+inst "$APK" "-r" || fail "update over the published APK failed"
 adb shell dumpsys package $PKG | grep -m2 "versionCode\|flags=" | tee -a $S/webview.txt
 
-shot() { adb exec-out screencap -p > "$S/$1.png" 2>/dev/null || true; }
+shot() { timeout 40 adb shell screencap -p /sdcard/hx.png >/dev/null 2>&1; timeout 40 adb pull /sdcard/hx.png "$S/$1.png" >/dev/null 2>&1 || true; }
 open() { adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity --es startHash "$1" --ez noOnb true >/dev/null; sleep "${2:-16}"; }
+# page state written by the app itself (only in test launches): which view is shown, JS errors
+state() { timeout 30 adb logcat -d -s HXDEBUG:I 2>/dev/null | tail -1 | sed "s/^.*HXDEBUG: /$1: /" >> $S/state.txt; }
 
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity --ez ci true >/dev/null; sleep 30; shot 0-hapja-e-pare
-for h in kreu namazi hadithe kuran mushaf duate dhikri kibla video; do open $h; shot $h; done
+state hapja-e-pare
+for h in kreu namazi hadithe kuran mushaf duate dhikri kibla video; do open $h; shot $h; state $h; done
 adb shell input swipe 500 1600 500 500 400; sleep 3; shot video-poshte
 adb shell settings put system font_scale 1.3; open kreu; shot kreu-shkronja-1.3; adb shell settings put system font_scale 1.0
 open kreu 8; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -n $PKG/.MainActivity --ez ci true >/dev/null; sleep 6; shot kthim-ne-aplikacion
 
-adb logcat -d > $S/logcat.txt 2>/dev/null || true
+timeout 90 adb logcat -d > $S/logcat.txt 2>/dev/null || true
+timeout 30 adb logcat -b crash -d > $S/crash.txt 2>/dev/null || true
 grep -iE "CONSOLE|chromium.*(error|uncaught)" $S/logcat.txt | tail -200 > $S/console.txt || true
-if grep -q "FATAL EXCEPTION" $S/logcat.txt && grep -A3 "FATAL EXCEPTION" $S/logcat.txt | grep -q "$PKG"; then fail "the app crashed (FATAL EXCEPTION)"; fi
+if cat $S/crash.txt $S/logcat.txt | grep -A3 "FATAL EXCEPTION" | grep -q "$PKG"; then fail "the app crashed (FATAL EXCEPTION)"; grep -A15 "FATAL EXCEPTION" $S/crash.txt | head -30; fi
+if grep -q "err=\[[^]]" $S/state.txt; then fail "JavaScript error in the page"; grep "err=" $S/state.txt | head -5; fi
+if grep -E "^(kreu|hapja-e-pare): " $S/state.txt | grep -q "on=none"; then fail "a screen stayed empty"; fi
+cat $S/state.txt
 if grep -E "Uncaught" $S/console.txt | grep -q "appassets"; then fail "JavaScript error in the page"; grep -E "Uncaught" $S/console.txt | head -5; fi
 [ $FAILED = 0 ] && echo "OK" >> $S/RESULT.txt
 ls -la $S

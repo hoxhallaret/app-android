@@ -119,6 +119,13 @@ class MainActivity : ComponentActivity() {
         val q = if (intent.getBooleanExtra("noOnb", false)) "?noonb" else if (intent.getBooleanExtra("ci", false)) "?ci" else ""
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html$q#$hash")
         if (!intent.getBooleanExtra("noOnb", false)) checkWebView()
+        // Automatic tests only (GitHub emulators start the app with noOnb / ci): after 12 s write the page state
+        // (which screen is shown, its height, JavaScript errors) to the log, where the test reads it.
+        if (intent.getBooleanExtra("noOnb", false) || intent.getBooleanExtra("ci", false)) {
+            web.postDelayed({
+                web.evaluateJavascript(STATE_JS) { r -> android.util.Log.i("HXDEBUG", r ?: "null") }
+            }, 12_000)
+        }
 
         onBackPressedDispatcher.addCallback(this) { if (web.canGoBack()) web.goBack() else finish() }
     }
@@ -247,6 +254,19 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Below this WebView/Chrome version the app asks to update the engine (still works without it). */
         const val MIN_WEBVIEW = 70
+
+        /** Page state for the automatic tests (read-only: it changes nothing on the page). */
+        val STATE_JS = """
+            (function () {
+              var on = [].slice.call(document.querySelectorAll('.view')).filter(function (x) { return x.classList.contains('on'); })
+                .map(function (x) { var c = getComputedStyle(x); return x.id + '/h' + x.offsetHeight + '/' + c.display + '/o' + c.opacity; });
+              var onb = document.querySelector('.onb');
+              return 'hash=' + location.hash + ' on=' + (on.join(',') || 'none') +
+                ' onb=' + (onb ? (onb.hidden ? 'hidden' : 'shown') : 'no') +
+                ' html=' + document.documentElement.className + ' wv=' + (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] +
+                ' err=' + JSON.stringify((window.__errs || []).slice(0, 5));
+            })()
+        """.trimIndent()
 
         /** Injected before the site's scripts: same contract as the iPhone app (window.webkit.messageHandlers.hx). */
         val BRIDGE_JS = """

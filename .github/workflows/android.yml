@@ -81,7 +81,7 @@ jobs:
     # every Android version from 6 to 15: update over the published APK, no crash, no JS error, screenshots
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
