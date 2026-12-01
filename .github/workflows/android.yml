@@ -47,7 +47,7 @@ jobs:
         with: { gradle-version: '8.11.1' }
 
       - name: Build (APK for testing, AAB for Play Store)
-        run: gradle --no-daemon assembleRelease bundleRelease
+        run: gradle --no-daemon assembleRelease && gradle --no-daemon bundleRelease -PplayMinSdk=24
 
       # The APK people install: a release build (not debuggable). Signed with the old test key for Android 6-8
       # and, when the RELEASE_KS secret exists, rotated to the strong secret key (APK Signature Scheme v3 lineage)

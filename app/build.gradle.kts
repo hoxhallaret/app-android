@@ -9,7 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "com.hoxhallarettane.app"
-        minSdk = 23   // Android 6.0+: almost every Android phone still in use
+        // APK on the website: Android 6.0+. Google Play build: -PplayMinSdk=24 (Play automatic protection needs 24+)
+        minSdk = (project.findProperty("playMinSdk") as String?)?.toInt() ?: 23
         targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)   // grows with every build, so updates install
         versionName = "1.0"
