@@ -6,7 +6,7 @@ on:
     inputs:
       apis:
         description: 'Android API levels to test (JSON list)'
-        default: '[23, 24, 26, 28, 29, 30, 31, 33, 34, 35]'
+        default: '[23, 24, 26, 28, 29, 30, 31, 33, 34, 35, 36]'
 
 jobs:
   build:
@@ -44,7 +44,7 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
 
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.10.2' }
+        with: { gradle-version: '8.11.1' }
 
       - name: Build (APK for testing, AAB for Play Store)
         run: gradle --no-daemon assembleRelease bundleRelease
@@ -74,12 +74,27 @@ jobs:
           fi
           $BT/apksigner verify -v --print-certs out/Hoxhallaret.apk | grep -v "^WARNING" | head -40
 
+      # The AAB for Google Play, signed with the secret key as the UPLOAD key (Google keeps the app signing key).
+      - name: Sign the AAB (upload key for Google Play)
+        env:
+          KS_B64: ${{ secrets.RELEASE_KS_B64 }}
+          KS_PASS: ${{ secrets.RELEASE_KS_PASS }}
+        run: |
+          set -e
+          AAB=$(ls app/build/outputs/bundle/release/*.aab | head -1)
+          if [ -z "$KS_B64" ]; then echo "::warning::RELEASE_KS secret missing: AAB not signed"; exit 0; fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/up.p12"
+          jarsigner -keystore "$RUNNER_TEMP/up.p12" -storetype PKCS12 -storepass:env KS_PASS \
+            -signedjar out/Hoxhallaret.aab "$AAB" hoxhallaret
+          rm -f "$RUNNER_TEMP/up.p12"
+          jarsigner -verify out/Hoxhallaret.aab | tail -2
+
       - uses: actions/upload-artifact@v4
         with:
           name: android-builds
           path: |
             out/Hoxhallaret.apk
-            app/build/outputs/bundle/release/*.aab
+            out/Hoxhallaret.aab
 
   test:
     # every Android version from 6 to 15: update over the published APK, no crash, no JS error, screenshots
@@ -89,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ${{ fromJSON(github.event.inputs.apis || '[23, 24, 26, 28, 29, 30, 31, 33, 34, 35]') }}
+        api: ${{ fromJSON(github.event.inputs.apis || '[23, 24, 26, 28, 29, 30, 31, 33, 34, 35, 36]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

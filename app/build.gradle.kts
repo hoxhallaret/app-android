@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "com.hoxhallarettane.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.hoxhallarettane.app"
         minSdk = 23   // Android 6.0+: almost every Android phone still in use
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)   // grows with every build, so updates install
         versionName = "1.0"
     }
