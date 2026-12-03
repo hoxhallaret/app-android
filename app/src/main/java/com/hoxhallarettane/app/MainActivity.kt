@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
                 val granted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 if (granted) { callback.invoke(origin, true, false); return }
                 geoOrigin = origin; geoCallback = callback
-                locPerm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                locPerm.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION))  // approximate (city) location is enough for qibla + prayer times (Play Minimum Scope Location policy)
             }
         }
         // Bridge only for our own page in the main frame (never for the YouTube iframe or any other site).
