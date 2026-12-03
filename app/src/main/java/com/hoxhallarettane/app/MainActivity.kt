@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
                     return try {
                         val html = assets.open("www/index.html").bufferedReader(Charsets.UTF_8).readText()
                         val i = html.indexOf("<head>")
-                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>window.HX_ANDROID_VER=" + appVersion() + ";" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
+                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>window.HX_ANDROID_VER=" + appVersion() + ";window.HX_ANDROID_SRC=" + JSONObject.quote(installSource()) + ";" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
                         WebResourceResponse("text/html", "utf-8", out.byteInputStream(Charsets.UTF_8))
                     } catch (e: Exception) { loader.shouldInterceptRequest(u) }
                 }
@@ -209,6 +209,14 @@ class MainActivity : ComponentActivity() {
         val pi = packageManager.getPackageInfo(packageName, 0)
         if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
     } catch (e: Exception) { 0L }
+
+    /** "play" when Google Play installed this copy (it is signed with Google's key, so the APK from the site can not
+     *  update it: Play updates it), otherwise "apk". */
+    private fun installSource(): String = try {
+        val inst = if (Build.VERSION.SDK_INT >= 30) packageManager.getInstallSourceInfo(packageName).installingPackageName
+                   else @Suppress("DEPRECATION") packageManager.getInstallerPackageName(packageName)
+        if (inst == "com.android.vending") "play" else "apk"
+    } catch (e: Exception) { "apk" }
 
     private fun js(code: String) = web.post { web.evaluateJavascript(code, null) }
     private fun toastJs(msg: String) = js("window.HX&&window.HX.toast&&window.HX.toast(${JSONObject.quote(msg)})")
