@@ -112,7 +112,8 @@ class MainActivity : ComponentActivity() {
                 // the other files of the live page (only while a live page is used; otherwise exactly as before)
                 val path = u.path ?: ""
                 if (live && u.host == "appassets.androidplatform.net" && path.startsWith("/assets/www/") && LiveWeb.active(this@MainActivity)) {
-                    val rel = path.removePrefix("/assets/www/"), q = u.query
+                    val rel = path.removePrefix("/assets/www/")
+                    val q = u.query
                     if (!q.isNullOrEmpty() || !assetExists(rel)) {
                         LiveWeb.open(this@MainActivity, rel, q)?.let { return WebResourceResponse(mimeOf(rel), null, it) }
                     }
