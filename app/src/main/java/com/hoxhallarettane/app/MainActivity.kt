@@ -99,14 +99,23 @@ class MainActivity : ComponentActivity() {
         web.webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val u = request.url
-                // index.html: put the bridge into the page itself, so it runs before the site's scripts on every WebView version
+                // index.html: put the bridge into the page itself, so it runs before the site's scripts on every WebView version.
+                // The page is the newest one from the site when it was fully downloaded (LiveWeb), else the APK's own copy.
                 if (u.host == "appassets.androidplatform.net" && u.path == "/assets/www/index.html") {
                     return try {
-                        val html = assets.open("www/index.html").bufferedReader(Charsets.UTF_8).readText()
+                        val html = (if (live) LiveWeb.index(this@MainActivity) else null) ?: bundledIndex() ?: throw Exception()
                         val i = html.indexOf("<head>")
-                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>window.HX_ANDROID_VER=" + appVersion() + ";window.HX_ANDROID_SRC=" + JSONObject.quote(installSource()) + ";" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
+                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>window.HX_ANDROID_VER=" + appVersion() + ";window.HX_ANDROID_SRC=" + JSONObject.quote(installSource()) + ";window.HX_LIVE=" + (live && LiveWeb.active(this@MainActivity)) + ";" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
                         WebResourceResponse("text/html", "utf-8", out.byteInputStream(Charsets.UTF_8))
                     } catch (e: Exception) { loader.shouldInterceptRequest(u) }
+                }
+                // the other files of the live page (only while a live page is used; otherwise exactly as before)
+                val path = u.path ?: ""
+                if (live && u.host == "appassets.androidplatform.net" && path.startsWith("/assets/www/") && LiveWeb.active(this@MainActivity)) {
+                    val rel = path.removePrefix("/assets/www/"), q = u.query
+                    if (!q.isNullOrEmpty() || !assetExists(rel)) {
+                        LiveWeb.open(this@MainActivity, rel, q)?.let { return WebResourceResponse(mimeOf(rel), null, it) }
+                    }
                 }
                 return loader.shouldInterceptRequest(u)
             }
@@ -142,7 +151,10 @@ class MainActivity : ComponentActivity() {
             android.util.Log.i("HXDEBUG", "blocked wv=$wv")
             showUpdateWebView(wv, blocking = true)
         } else {
+            live = wv >= LiveWeb.MIN_WV && !intent.getBooleanExtra("ci", false) && !intent.getBooleanExtra("noOnb", false)
+            if (live) LiveWeb.init(this, appVersion())
             web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html$q#$hash")
+            liveCheck()
             if (!intent.getBooleanExtra("noOnb", false)) checkWebView()
         }
         // Automatic tests only (GitHub emulators start the app with noOnb / ci): after 12 s write the page state
@@ -159,6 +171,20 @@ class MainActivity : ComponentActivity() {
     // Old phones that never updated "Android System WebView" (the browser engine inside the app): the page has
     // fallbacks down to old versions, but a really old engine is slow and can still show things wrong, so we ask
     // (at most every 3 days) to update it for free from Play Store. On Android 7-9 the engine is Chrome itself.
+    private var live = false
+    private fun bundledIndex(): String? = try { assets.open("www/index.html").bufferedReader(Charsets.UTF_8).readText() } catch (e: Exception) { null }
+    private fun assetExists(rel: String): Boolean = try { assets.open("www/$rel").close(); true } catch (e: Exception) { false }
+    private fun mimeOf(rel: String): String = when (rel.substringAfterLast('.', "").lowercase()) {
+        "js" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "html" -> "text/html"
+        "svg" -> "image/svg+xml"; "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"; "webp" -> "image/webp"
+        "woff" -> "font/woff"; "woff2" -> "font/woff2"; "ttf" -> "font/ttf"; "mp3" -> "audio/mpeg"; else -> "application/octet-stream"
+    }
+    /** look for a newer page on the site; when it is saved, the page reloads itself or shows a button (HX.liveNew) */
+    private fun liveCheck() {
+        if (!live) return
+        LiveWeb.check(this, { bundledIndex() }) { js("window.HX&&window.HX.liveNew?window.HX.liveNew():location.reload()") }
+    }
+
     private fun webViewMajor(): Int = try {
         WebViewCompat.getCurrentWebViewPackage(this)?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
     } catch (e: Exception) { 0 }
@@ -200,7 +226,7 @@ class MainActivity : ComponentActivity() {
 
     // coming back from the settings (e.g. "Alarms & reminders" allowed): arm the alarms again, now exact
     override fun onResume() {
-        super.onResume(); PrayerNotifications.arm(this)
+        super.onResume(); PrayerNotifications.arm(this); liveCheck()
         if (blockedWv > 0 && webViewMajor() >= MIN_RUNNABLE) recreate()   // WebView was just updated
     }
 
