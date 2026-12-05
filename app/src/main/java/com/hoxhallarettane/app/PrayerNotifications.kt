@@ -25,7 +25,7 @@ object PrayerNotifications {
     // v2 channels: shown on the lock screen (channel settings cannot be changed after creation, so new ids)
     private const val CH_SILENT = "namaz_silent2"
     private const val CH_SOUND = "namaz_sound2"
-    private const val MAX = 64
+    private const val MAX = 250          // Android: up to 30 days of prayers (the page sends them); iOS keeps 60
 
     fun createChannels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -44,6 +44,12 @@ object PrayerNotifications {
     /** Android 12+: exact alarms need "Alarms & reminders"; without it Android may deliver the notification many minutes late. */
     fun canExact(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < 31 || ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+    /** the sound button on a notification: every next notification with / without sound, the page learns it on open */
+    fun setVib(ctx: Context, vib: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("vib", vib).apply()
+        cancelAll(ctx); arm(ctx)
+    }
 
     fun schedule(ctx: Context, m: JSONObject) {
         cancelAll(ctx)
@@ -122,6 +128,12 @@ object PrayerNotifications {
             .setPriority(if (vib) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
         if (!vib) nb.setSilent(true)
         else if (Build.VERSION.SDK_INT < 26) nb.setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)   // old Android: no channels
+        // user 5 Dec: on every prayer notification one button to switch the sound: "Ndal zërin" / "Me zë" (all prayers)
+        if (big.isNotEmpty()) {
+            val act = PendingIntent.getBroadcast(ctx, 5000 + id, Intent(ctx, SoundToggleReceiver::class.java).putExtra("vib", !vib).putExtra("nid", 2000 + id),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            nb.addAction(0, if (vib) "🔕 Ndal zërin (të gjitha)" else "🔔 Me zë (të gjitha)", act)
+        }
         try { NotificationManagerCompat.from(ctx).notify(2000 + id, nb.build()) } catch (e: SecurityException) { /* permission not granted */ }
     }
 }
@@ -137,4 +149,13 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) { PrayerNotifications.arm(ctx) }
+}
+
+class SoundToggleReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val vib = intent.getBooleanExtra("vib", false)
+        PrayerNotifications.setVib(ctx, vib)
+        NotificationManagerCompat.from(ctx).cancel(intent.getIntExtra("nid", 0))
+        android.widget.Toast.makeText(ctx, if (vib) "Njoftimet e namazit tani me zë" else "Njoftimet e namazit tani pa zë", android.widget.Toast.LENGTH_LONG).show()
+    }
 }

@@ -50,7 +50,39 @@ class MainActivity : ComponentActivity() {
         geoCallback?.invoke(geoOrigin, res.values.any { it }, false); geoCallback = null
     }
     private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (!ok) toastJs("Lejo njoftimet te Cilësimet e telefonit → Aplikacionet → Hoxhallarët")
+        if (!ok) toastJs("Lejo njoftimet te Cilësimet e telefonit → Aplikacionet → Hoxhallarët") else askNext(false)
+    }
+
+    /* user 5 Dec: most users are older people who do not know phone settings: the app itself asks, one simple
+       question after the other (notifications → battery "Allow" → "Alarms & reminders"), so the notifications
+       come on time even with battery saving. Each question once by itself; the button on the Namazi page asks again. */
+    private var askStep = 0
+    /** the sound choice made with the button on a notification ("null" = never chosen there) */
+    private fun nvib(): String { val p = getSharedPreferences("namaz", MODE_PRIVATE); return if (p.contains("vib")) p.getBoolean("vib", false).toString() else "null" }
+    private fun batteryOk(): Boolean = Build.VERSION.SDK_INT < 23 ||
+        (getSystemService(POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(packageName)
+    private fun notifOk(): Boolean = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    private fun askNext(force: Boolean) {
+        val prefs = getSharedPreferences("namaz", MODE_PRIVATE)
+        if (!notifOk() && (force || !prefs.getBoolean("askedNotif", false))) {
+            prefs.edit().putBoolean("askedNotif", true).apply(); notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS); return
+        }
+        if (!batteryOk() && (force || !prefs.getBoolean("askedBat", false))) {
+            prefs.edit().putBoolean("askedBat", true).apply(); askStep = 1
+            try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))); return } catch (e: Exception) {}
+        }
+        if (!PrayerNotifications.canExact(this) && Build.VERSION.SDK_INT >= 31 && (force || !prefs.getBoolean("askedExact", false))) {
+            prefs.edit().putBoolean("askedExact", true).apply(); askStep = 2
+            toastJs("Ndize «Hoxhallarët Tanë» këtu, që njoftimi të vijë saktë kur hyn koha e namazit")
+            try { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))); return } catch (e: Exception) {}
+        }
+        askStep = 0; ntfState()
+    }
+    /** tells the page what is still missing (Namazi page shows one button "Rregulloji njoftimet") */
+    private fun ntfState() {
+        val p = getSharedPreferences("namaz", MODE_PRIVATE)
+        js("window.HX_NTFST={n:${notifOk()},b:${batteryOk()},e:${PrayerNotifications.canExact(this)},vib:${if (p.contains("vib")) p.getBoolean("vib", false).toString() else "null"}};window.HX&&window.HX.ntfState&&window.HX.ntfState()")
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -105,7 +137,7 @@ class MainActivity : ComponentActivity() {
                     return try {
                         val html = (if (live) LiveWeb.index(this@MainActivity) else null) ?: bundledIndex() ?: throw Exception()
                         val i = html.indexOf("<head>")
-                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>window.HX_ANDROID_VER=" + appVersion() + ";window.HX_ANDROID_SRC=" + JSONObject.quote(installSource()) + ";window.HX_LIVE=" + (live && LiveWeb.active(this@MainActivity)) + ";" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
+                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>window.HX_ANDROID_VER=" + appVersion() + ";window.HX_ANDROID_SRC=" + JSONObject.quote(installSource()) + ";window.HX_LIVE=" + (live && LiveWeb.active(this@MainActivity)) + ";window.HX_NVIB=" + nvib() + ";" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
                         WebResourceResponse("text/html", "utf-8", out.byteInputStream(Charsets.UTF_8))
                     } catch (e: Exception) { loader.shouldInterceptRequest(u) }
                 }
@@ -228,6 +260,7 @@ class MainActivity : ComponentActivity() {
     // coming back from the settings (e.g. "Alarms & reminders" allowed): arm the alarms again, now exact
     override fun onResume() {
         super.onResume(); PrayerNotifications.arm(this); liveCheck()
+        if (askStep > 0) web.postDelayed({ askNext(false) }, 400) else ntfState()   // back from a permission screen: next question
         if (blockedWv > 0 && webViewMajor() >= MIN_RUNNABLE) recreate()   // WebView was just updated
     }
 
@@ -282,19 +315,11 @@ class MainActivity : ComponentActivity() {
             "share" -> share(m.optString("text"), m.optString("image"))
             "save" -> save(m.optString("image"))
             "video" -> openExternal(Uri.parse("https://www.youtube.com/watch?v=" + m.optString("id")))
+            "ntfFix" -> askNext(true)
+            "ntfState" -> ntfState()
             "notif" -> {
                 PrayerNotifications.schedule(this, m)
-                // Android 12+: ask once for "Alarms & reminders", so the notification comes exactly at the prayer time
-                val prefs = getSharedPreferences("namaz", MODE_PRIVATE)
-                if (m.optBoolean("on") && !PrayerNotifications.canExact(this) && !prefs.getBoolean("askedExact", false) && Build.VERSION.SDK_INT >= 31) {
-                    prefs.edit().putBoolean("askedExact", true).apply()
-                    toastJs("Lejo «Alarmet dhe kujtesat», që njoftimi të vijë saktë kur hyn koha e namazit")
-                    try { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) } catch (e: Exception) {}
-                }
-                if (m.optBoolean("on") && Build.VERSION.SDK_INT >= 33 &&
-                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+                if (m.optBoolean("on")) askNext(false) else ntfState()
             }
         }
     }
