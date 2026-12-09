@@ -25,7 +25,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets
           rsync -a --delete --exclude '.git' --exclude 'google*.html' --exclude 'sw.js' \
-            --exclude 'sitemap.xml' --exclude 'robots.txt' --exclude 'CNAME' site/ app/src/main/assets/www/
+            --exclude 'sitemap.xml' --exclude 'robots.txt' --exclude 'CNAME' --exclude 'audio' site/ app/src/main/assets/www/
           du -sh app/src/main/assets/www
 
       # Old phones: the same page must work on every Android 6-15 WebView. Fallbacks are added ONLY in the app's copy:

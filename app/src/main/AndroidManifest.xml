@@ -31,6 +31,7 @@
 
         <receiver android:name=".PrayerAlarmReceiver" android:exported="false" />
         <receiver android:name=".SoundToggleReceiver" android:exported="false" />
+        <receiver android:name=".StopEzanReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

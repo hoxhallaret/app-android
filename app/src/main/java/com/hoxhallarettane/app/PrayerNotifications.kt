@@ -8,6 +8,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.net.Uri
 import android.widget.RemoteViews
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -25,6 +27,9 @@ object PrayerNotifications {
     // v2 channels: shown on the lock screen (channel settings cannot be changed after creation, so new ids)
     private const val CH_SILENT = "namaz_silent2"
     private const val CH_SOUND = "namaz_sound2"
+    // user 9 Dec 2026: with sound on, the prayer notification calls the ezan (his chosen recording, res/raw/ezan.ogg)
+    private const val CH_EZAN = "namaz_ezan3"
+    fun ezanUri(ctx: Context): Uri = Uri.parse("android.resource://${ctx.packageName}/${R.raw.ezan}")
     private const val MAX = 250          // Android: up to 30 days of prayers (the page sends them); iOS keeps 60
 
     fun createChannels(ctx: Context) {
@@ -38,6 +43,12 @@ object PrayerNotifications {
         nm.createNotificationChannel(NotificationChannel(CH_SOUND, "Koha e namazit (me zë)", NotificationManager.IMPORTANCE_HIGH).apply {
             enableVibration(true); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             description = "Njoftim me zë dhe vibrim kur hyn koha e namazit"
+        })
+        nm.createNotificationChannel(NotificationChannel(CH_EZAN, "Ezani kur hyn koha e namazit", NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(ezanUri(ctx), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            enableVibration(true); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            description = "Thirret ezani kur hyn koha e namazit (fshije njoftimin për ta ndalur)"
         })
     }
 
@@ -84,7 +95,7 @@ object PrayerNotifications {
         val i = Intent(ctx, PrayerAlarmReceiver::class.java).putExtra("id", id).putExtra("title", it.optString("title"))
             .putExtra("body", it.optString("body")).putExtra("vib", vib).putExtra("hash", it.optString("hash", "namazi"))
             .putExtra("kicker", it.optString("kicker")).putExtra("big", it.optString("big")).putExtra("sub", it.optString("sub"))
-            .putExtra("icon", it.optString("icon"))
+            .putExtra("icon", it.optString("icon")).putExtra("ez", it.optInt("ez", 0) == 1)
         return PendingIntent.getBroadcast(ctx, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
@@ -98,12 +109,12 @@ object PrayerNotifications {
     }
 
     fun show(ctx: Context, id: Int, title: String, body: String, vib: Boolean, hash: String = "namazi",
-             kicker: String = "", big: String = "", sub: String = "", icon: String = "") {
+             kicker: String = "", big: String = "", sub: String = "", icon: String = "", ez: Boolean = false) {
         createChannels(ctx)
         val open = PendingIntent.getActivity(ctx, 1000 + id,
             Intent(ctx, MainActivity::class.java).putExtra("startHash", hash.ifEmpty { "namazi" }).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val nb = NotificationCompat.Builder(ctx, if (vib) CH_SOUND else CH_SILENT)
+        val nb = NotificationCompat.Builder(ctx, if (!vib) CH_SILENT else if (ez) CH_EZAN else CH_SOUND)
             .setSmallIcon(R.drawable.ic_stat_namaz)
             .setColor(0xFFF07D1F.toInt())
             .setContentTitle(title).setContentText(body)
@@ -127,7 +138,16 @@ object PrayerNotifications {
             .setShowWhen(true).setWhen(System.currentTimeMillis())
             .setPriority(if (vib) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
         if (!vib) nb.setSilent(true)
-        else if (Build.VERSION.SDK_INT < 26) nb.setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)   // old Android: no channels
+        else if (Build.VERSION.SDK_INT < 26) {   // old Android: no channels
+            if (ez) { nb.setSound(ezanUri(ctx)); nb.setDefaults(NotificationCompat.DEFAULT_VIBRATE) }
+            else nb.setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+        }
+        // the ezan plays until it ends; one button stops it (removing the notification stops its sound)
+        if (vib && ez) {
+            val stop = PendingIntent.getBroadcast(ctx, 7000 + id, Intent(ctx, StopEzanReceiver::class.java).putExtra("nid", 2000 + id),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            nb.addAction(0, "⏹ Ndal ezanin", stop)
+        }
         // user 5 Dec: on every prayer notification one button to switch the sound: "Ndal zërin" / "Me zë" (all prayers)
         if (big.isNotEmpty()) {
             val act = PendingIntent.getBroadcast(ctx, 5000 + id, Intent(ctx, SoundToggleReceiver::class.java).putExtra("vib", !vib).putExtra("nid", 2000 + id),
@@ -143,8 +163,12 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         PrayerNotifications.show(ctx, intent.getIntExtra("id", 0), intent.getStringExtra("title") ?: "Koha e namazit",
             intent.getStringExtra("body") ?: "", intent.getBooleanExtra("vib", false), intent.getStringExtra("hash") ?: "namazi",
             intent.getStringExtra("kicker") ?: "", intent.getStringExtra("big") ?: "", intent.getStringExtra("sub") ?: "",
-            intent.getStringExtra("icon") ?: "")
+            intent.getStringExtra("icon") ?: "", intent.getBooleanExtra("ez", false))
     }
+}
+
+class StopEzanReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) { NotificationManagerCompat.from(ctx).cancel(intent.getIntExtra("nid", 0)) }
 }
 
 class BootReceiver : BroadcastReceiver() {
