@@ -259,7 +259,7 @@ class MainActivity : ComponentActivity() {
 
     // coming back from the settings (e.g. "Alarms & reminders" allowed): arm the alarms again, now exact
     override fun onResume() {
-        super.onResume(); PrayerNotifications.arm(this); liveCheck()
+        super.onResume(); PrayerNotifications.armBg(this); liveCheck()
         if (askStep > 0) web.postDelayed({ askNext(false) }, 400) else ntfState()   // back from a permission screen: next question
         if (blockedWv > 0 && webViewMajor() >= MIN_RUNNABLE) recreate()   // WebView was just updated
     }
@@ -318,7 +318,7 @@ class MainActivity : ComponentActivity() {
             "ntfFix" -> askNext(true)
             "ntfState" -> ntfState()
             "notif" -> {
-                PrayerNotifications.schedule(this, m)
+                PrayerNotifications.scheduleBg(this, m)
                 if (m.optBoolean("on")) askNext(false) else ntfState()
             }
         }

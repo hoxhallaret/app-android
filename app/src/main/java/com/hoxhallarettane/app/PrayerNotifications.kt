@@ -57,12 +57,17 @@ object PrayerNotifications {
         Build.VERSION.SDK_INT < 31 || ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
     /** the sound button on a notification: every next notification with / without sound, the page learns it on open */
-    fun setVib(ctx: Context, vib: Boolean) {
+    @Synchronized fun setVib(ctx: Context, vib: Boolean) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("vib", vib).apply()
-        cancelAll(ctx); arm(ctx)
+        arm(ctx)
     }
 
-    fun schedule(ctx: Context, m: JSONObject) {
+    /** one background line for arming (cancelAll = 250 look-ups): the screen never waits, the order stays the same */
+    private val bg = java.util.concurrent.Executors.newSingleThreadExecutor()
+    fun scheduleBg(ctx: Context, m: JSONObject) { val c = ctx.applicationContext; bg.execute { schedule(c, m) } }
+    fun armBg(ctx: Context) { val c = ctx.applicationContext; bg.execute { arm(c) } }
+
+    @Synchronized fun schedule(ctx: Context, m: JSONObject) {
         cancelAll(ctx)
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!m.optBoolean("on")) { prefs.edit().clear().apply(); return }
@@ -71,7 +76,11 @@ object PrayerNotifications {
         arm(ctx)
     }
 
-    fun arm(ctx: Context) {
+    /** user 18 Dec 2026: a friend got "Dreka" 3-4 times. arm() used to be called on every return to the app without
+     *  clearing first: the list starts at the next prayer, so the numbers shifted and one prayer stayed armed 2-4 times.
+     *  Now every arm clears all alarms first, so each notification has exactly one alarm. */
+    @Synchronized fun arm(ctx: Context) {
+        cancelAll(ctx)
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val items = JSONArray(prefs.getString("items", "[]") ?: "[]")
         val vib = prefs.getBoolean("vib", false)
@@ -108,8 +117,22 @@ object PrayerNotifications {
         }
     }
 
+    /** never the same notification twice (phones that still hold extra alarms from the old builds) */
+    @Synchronized private fun seen(ctx: Context, key: String): Boolean {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val o = try { JSONObject(p.getString("shown", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        val keep = JSONObject()
+        o.keys().forEach { k -> val t = o.optLong(k); if (now - t in 0..6 * 3600_000L) keep.put(k, t) }
+        val dup = keep.has(key)
+        if (!dup) keep.put(key, now)
+        p.edit().putString("shown", keep.toString()).apply()
+        return dup
+    }
+
     fun show(ctx: Context, id: Int, title: String, body: String, vib: Boolean, hash: String = "namazi",
              kicker: String = "", big: String = "", sub: String = "", icon: String = "", ez: Boolean = false) {
+        if (seen(ctx, "$title|$sub|${body.hashCode()}")) return
         createChannels(ctx)
         val open = PendingIntent.getActivity(ctx, 1000 + id,
             Intent(ctx, MainActivity::class.java).putExtra("startHash", hash.ifEmpty { "namazi" }).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
