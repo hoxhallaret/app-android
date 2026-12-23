@@ -34,6 +34,9 @@ adb shell date 122413572026.50 >/dev/null; adb shell am broadcast -a android.int
 adb shell date 122422102026.00 >/dev/null; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; sleep 5; shot 5-naten
 # with the "Alarms & reminders" permission: the countdown turns by itself at the exact second
 adb shell appops set $PKG SCHEDULE_EXACT_ALARM allow 2>/dev/null; adb shell date 122413572026.50 >/dev/null; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; sleep 5; shot 6-me-leje-para; sleep 14; shot 7-me-leje-pas
+# the icon as the phone really draws it: list of all apps (the ring in the bottom row is the Pixel launcher's own "suggested app" mark)
+adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input swipe 540 1700 540 300 250; sleep 5; shot 8-lista
+adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null; sleep 5; shot 9-info
 adb shell dumpsys appwidget 2>/dev/null | grep -i -A4 "hoxhallar" | head -40 | tee $S/appwidget.txt
 adb logcat -d > $S/logcat.txt; grep -E "HXWIDGET|FATAL|Error inflating|RemoteViews" $S/logcat.txt | head -20
 ls -la $S
