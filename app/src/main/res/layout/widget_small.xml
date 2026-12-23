@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- widget 2x1: only how much is left -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/w_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_bg" android:scaleType="fitXY" android:contentDescription="@null" />
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_shade" android:scaleType="fitXY" android:contentDescription="@null" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="6dp">
+        <Chronometer android:id="@+id/w_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="25dp" android:fontFamily="sans-serif-medium" android:letterSpacing="-0.02" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:singleLine="true" />
+        <TextView android:id="@+id/w_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="25dp" android:fontFamily="sans-serif-medium" android:letterSpacing="-0.02" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:singleLine="true" android:visibility="gone" />
+        <TextView android:id="@+id/w_to" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="deri në Jaci · 17:53" android:textColor="#E6FFFFFF" android:textSize="11.5dp" android:includeFontPadding="false" android:maxLines="2" android:gravity="center" />
+    </LinearLayout>
+</FrameLayout>

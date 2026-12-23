@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hoxhallarët Tanë</string>
+    <string name="widget_big_n">Времиња за намаз</string>
+    <string name="widget_small_n">Колку до намазот</string>
+    <string name="widget_big_d">Колку остана до следниот намаз и времињата за денес</string>
+    <string name="widget_small_d">Колку остана до следниот намаз</string>
+    <string name="widget_open">Отвори ја апликацијата еднаш</string>
+</resources>

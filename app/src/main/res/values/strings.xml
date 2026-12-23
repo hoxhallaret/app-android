@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Hoxhallarët Tanë</string>
+    <string name="widget_big_n">Kohët e namazit</string>
+    <string name="widget_small_n">Sa ka deri në namaz</string>
+    <string name="widget_big_d">Sa ka mbetur deri në namazin tjetër dhe kohët e ditës</string>
+    <string name="widget_small_d">Sa ka mbetur deri në namazin tjetër</string>
+    <string name="widget_open">Hape aplikacionin një herë</string>
 </resources>

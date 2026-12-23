@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
         geoCallback?.invoke(geoOrigin, res.values.any { it }, false); geoCallback = null
     }
     private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (!ok) toastJs("Lejo njoftimet te Cilësimet e telefonit → Aplikacionet → Hoxhallarët") else askNext(false)
+        if (!ok) toastJs("Lejo njoftimet te Cilësimet e telefonit → Aplikacionet → Hoxhallarët Tanë") else askNext(false)
     }
 
     /* user 5 Dec: most users are older people who do not know phone settings: the app itself asks, one simple
@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
                     return try {
                         val html = (if (live) LiveWeb.index(this@MainActivity) else null) ?: bundledIndex() ?: throw Exception()
                         val i = html.indexOf("<head>")
-                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>window.HX_ANDROID_VER=" + appVersion() + ";window.HX_ANDROID_SRC=" + JSONObject.quote(installSource()) + ";window.HX_LIVE=" + (live && LiveWeb.active(this@MainActivity)) + ";window.HX_NVIB=" + nvib() + ";" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
+                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>window.HX_ANDROID_VER=" + appVersion() + ";window.HX_ANDROID_SRC=" + JSONObject.quote(installSource()) + ";window.HX_LIVE=" + (live && LiveWeb.active(this@MainActivity)) + ";window.HX_NVIB=" + nvib() + ";window.HX_WPIN=" + WidgetData.canPin(this@MainActivity) + ";" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
                         WebResourceResponse("text/html", "utf-8", out.byteInputStream(Charsets.UTF_8))
                     } catch (e: Exception) { loader.shouldInterceptRequest(u) }
                 }
@@ -197,6 +197,9 @@ class MainActivity : ComponentActivity() {
                 web.evaluateJavascript(STATE_JS) { r -> android.util.Log.i("HXDEBUG", r ?: "null") }
             }, 12_000)
         }
+
+        // automatic tests only: ask Android to place the widget (the same call as the button on the Namazi page)
+        if (intent.getBooleanExtra("noOnb", false) && intent.getBooleanExtra("pinWidget", false)) web.postDelayed({ WidgetData.pin(this) }, 14_000)
 
         onBackPressedDispatcher.addCallback(this) { if (web.canGoBack()) web.goBack() else finish() }
     }
@@ -260,6 +263,7 @@ class MainActivity : ComponentActivity() {
     // coming back from the settings (e.g. "Alarms & reminders" allowed): arm the alarms again, now exact
     override fun onResume() {
         super.onResume(); PrayerNotifications.armBg(this); liveCheck()
+        val wc = applicationContext; Thread { WidgetData.refresh(wc) }.start()
         if (askStep > 0) web.postDelayed({ askNext(false) }, 400) else ntfState()   // back from a permission screen: next question
         if (blockedWv > 0 && webViewMajor() >= MIN_RUNNABLE) recreate()   // WebView was just updated
     }
@@ -310,13 +314,16 @@ class MainActivity : ComponentActivity() {
             }
             "copy" -> {
                 val cm = getSystemService(ClipboardManager::class.java)
-                cm?.setPrimaryClip(ClipData.newPlainText("Hoxhallarët", m.optString("text")))
+                cm?.setPrimaryClip(ClipData.newPlainText("Hoxhallarët Tanë", m.optString("text")))
             }
             "share" -> share(m.optString("text"), m.optString("image"))
             "save" -> save(m.optString("image"))
             "video" -> openExternal(Uri.parse("https://www.youtube.com/watch?v=" + m.optString("id")))
             "ntfFix" -> askNext(true)
             "ntfState" -> ntfState()
+            // home-screen widget: the table of the chosen city; "widgetPin" = the button "Vendose në ekran"
+            "widget" -> { val c = applicationContext; Thread { WidgetData.save(c, m); WidgetData.refresh(c) }.start() }
+            "widgetPin" -> web.postDelayed({ WidgetData.pin(this) }, 300)
             "notif" -> {
                 PrayerNotifications.scheduleBg(this, m)
                 if (m.optBoolean("on")) askNext(false) else ntfState()
