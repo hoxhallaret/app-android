@@ -27,7 +27,8 @@ adb shell settings put global auto_time 0; adb shell settings put global auto_ti
 adb shell date 122413002026.00 >/dev/null; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; sleep 2; adb shell date
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity --es startHash namazi --ez noOnb true --ez pinWidget true >/dev/null; sleep 32
-shot 1-pyetja; for i in 1 2 3 4; do rm -f xy; tap 'Add automatically|Add to home screen|Add'; [ -s xy ] && break; sleep 4; done; sleep 5
+adb shell pidof $PKG >/dev/null || { echo "app gone (Play services update), again"; adb shell am start -n $PKG/.MainActivity --es startHash namazi --ez noOnb true --ez pinWidget true >/dev/null; sleep 32; }
+shot 1-pyetja; for i in 1 2 3 4; do rm -f xy; tap 'Add automatically'; [ -s xy ] || tap 'Add to home screen'; [ -s xy ] && break; sleep 4; done; sleep 5
 adb shell input keyevent KEYCODE_HOME; sleep 4; shot 2-ne-ekran
 adb shell date 122413572026.50 >/dev/null; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; sleep 5; shot 3-ikindia-afer; sleep 14; shot 4-pas-ikindise
 adb shell date 122422102026.00 >/dev/null; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; sleep 5; shot 5-naten
