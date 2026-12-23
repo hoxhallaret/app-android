@@ -79,6 +79,15 @@ class MainActivity : ComponentActivity() {
         }
         askStep = 0; ntfState()
     }
+    /** the widget was just placed with our button: it counts to the exact second only with "Alarms & reminders" (Android 12+) */
+    private var pinAsk = false
+    private fun widgetExact() {
+        if (!pinAsk || !WidgetData.placed(this)) return
+        pinAsk = false
+        if (PrayerNotifications.canExact(this) || Build.VERSION.SDK_INT < 31) return
+        toastJs("Ndize «Hoxhallarët Tanë» këtu, që numëruesi në ekran të ndërrohet saktë kur hyn koha e namazit")
+        try { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) } catch (e: Exception) {}
+    }
     /** tells the page what is still missing (Namazi page shows one button "Rregulloji njoftimet") */
     private fun ntfState() {
         val p = getSharedPreferences("namaz", MODE_PRIVATE)
@@ -264,6 +273,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume(); PrayerNotifications.armBg(this); liveCheck()
         val wc = applicationContext; Thread { WidgetData.refresh(wc) }.start()
+        if (pinAsk) web.postDelayed({ widgetExact() }, 1500)
         if (askStep > 0) web.postDelayed({ askNext(false) }, 400) else ntfState()   // back from a permission screen: next question
         if (blockedWv > 0 && webViewMajor() >= MIN_RUNNABLE) recreate()   // WebView was just updated
     }
@@ -323,7 +333,7 @@ class MainActivity : ComponentActivity() {
             "ntfState" -> ntfState()
             // home-screen widget: the table of the chosen city; "widgetPin" = the button "Vendose në ekran"
             "widget" -> { val c = applicationContext; Thread { WidgetData.save(c, m); WidgetData.refresh(c) }.start() }
-            "widgetPin" -> web.postDelayed({ WidgetData.pin(this) }, 300)
+            "widgetPin" -> { pinAsk = true; web.postDelayed({ WidgetData.pin(this) }, 300) }
             "notif" -> {
                 PrayerNotifications.scheduleBg(this, m)
                 if (m.optBoolean("on")) askNext(false) else ntfState()
