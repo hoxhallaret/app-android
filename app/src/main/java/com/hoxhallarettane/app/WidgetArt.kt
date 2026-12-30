@@ -65,7 +65,7 @@ object WidgetArt {
         override fun updateMeasureState(p: TextPaint) { p.typeface = f }
         override fun updateDrawState(p: TextPaint) { p.typeface = f; p.alpha = 255 }
     }
-    /** the whole text always fits: biggest letters that have room, balanced lines, the key words ExtraBold */
+    /** the whole text always fits: biggest letters that have room, balanced lines in the middle, the key words ExtraBold */
     fun ayah(ctx: Context, text: String, wDp: Float, hDp: Float): Bitmap {
         val d = scale(ctx); val w = (wDp * d).toInt().coerceAtLeast(50); val h = (hDp * d).toInt().coerceAtLeast(20)
         val sp = SpannableString(text); val bold = face(ctx, text, true)
@@ -74,7 +74,7 @@ object WidgetArt {
         var dp = 24f; var l: StaticLayout
         do {
             val p = paint(ctx, text, false, dp * d, 240)
-            l = StaticLayout.Builder.obtain(sp, 0, sp.length, p, w).setIncludePad(false).setLineSpacing(0f, 1.02f).setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()
+            l = StaticLayout.Builder.obtain(sp, 0, sp.length, p, w).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).setLineSpacing(0f, 1.02f).setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()
             dp -= 0.5f
         } while (l.height > h && dp > 8f)
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(b)
