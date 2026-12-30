@@ -10,10 +10,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
@@ -33,7 +31,7 @@ object AyahScreen {
     private const val NID = 8800
     const val ACTION = "com.hoxhallarettane.app.EKRAN"
 
-    private class St(val on: Boolean, val every: Long, val bg: Int, val items: JSONArray)
+    private class St(val on: Boolean, val every: Long, val items: JSONArray)
 
     fun save(ctx: Context, m: JSONObject) {
         val items = m.optJSONArray("i") ?: return
@@ -46,7 +44,7 @@ object AyahScreen {
         val j = JSONObject(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("j", "{}") ?: "{}")
         val a = j.optJSONArray("i")
         if (a == null || a.length() == 0) null
-        else St(j.optBoolean("on"), j.optLong("e", 3).coerceIn(1, 24) * 3600_000L, try { Color.parseColor(j.optString("bg")) } catch (e: Exception) { 0xFF0E3A5A.toInt() }, a)
+        else St(j.optBoolean("on"), j.optLong("e", 3).coerceIn(1, 24) * 3600_000L, a)
     } catch (e: Exception) { null }
 
     private fun slot(s: St, now: Long) = (now + TimeZone.getDefault().getOffset(now)) / s.every
@@ -90,16 +88,14 @@ object AyahScreen {
 
     private fun view(ctx: Context, s: St?, head: String, text: String, o: Bundle?) = RemoteViews(ctx.packageName, R.layout.widget_ayah).apply {
         setOnClickPendingIntent(R.id.a_root, open(ctx, 9103))
-        setInt(R.id.a_bg, "setColorFilter", s?.bg ?: 0xFF0E3A5A.toInt())
-        setTextViewText(R.id.a_head, head); setTextViewText(R.id.a_text, if (s == null) ctx.getString(R.string.widget_open) else text)
         val w = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0; val h = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
-        // the whole text is always seen: the letters follow its length and the size of the widget
-        val room = (if (w > 0) w else 300) * ((if (h > 0) h else 130) - 62).coerceAtLeast(48)
-        val dp = Math.sqrt(room / (text.length.coerceAtLeast(30) * 0.80)).toFloat().coerceIn(12f, 21f)
-        setTextViewTextSize(R.id.a_text, TypedValue.COMPLEX_UNIT_DIP, dp)
+        val body = if (s == null) ctx.getString(R.string.widget_open) else text; val i = head.indexOf(" · ").let { if (it < 0) head.length else it }
+        setImageViewBitmap(R.id.a_head, WidgetArt.line(ctx, 13f, head.take(i) to true, head.drop(i) to false))
+        setImageViewBitmap(R.id.a_text, WidgetArt.ayah(ctx, body, (if (w > 0) w else 320) - 36f, ((if (h > 0) h else 150) - 50f).coerceIn(36f, 260f)))
+        setContentDescription(R.id.a_text, "$head. $body")
         val t = if (s == null) null else WidgetData.state(ctx)
-        setViewVisibility(R.id.a_foot, if (t == null || h in 1..104) View.GONE else View.VISIBLE)
-        if (t != null) setTextViewText(R.id.a_foot, "${t.next} ${t.at}")
+        setViewVisibility(R.id.a_foot, if (t == null) View.GONE else View.VISIBLE)
+        if (t != null) setImageViewBitmap(R.id.a_foot, WidgetArt.line(ctx, 13f, t.next + " " to false, t.at to true))
     }
 
     fun pin(ctx: Context) { if (Build.VERSION.SDK_INT >= 26 && WidgetData.canPin(ctx)) ctx.getSystemService(AppWidgetManager::class.java).requestPinAppWidget(ComponentName(ctx, AyahWidget::class.java), null, null) }

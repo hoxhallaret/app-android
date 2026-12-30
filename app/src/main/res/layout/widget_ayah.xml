@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- widget 4x2: one short ayah or hadith with its source; below, small, the next prayer (sizes in dp: big system fonts must not break it) -->
+<!-- widget 4x2: one short ayah or hadith with its source and the next prayer (drawn in the app's own letters by WidgetArt) -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/a_root" android:layout_width="match_parent" android:layout_height="match_parent">
-    <ImageView android:id="@+id/a_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_bg" android:scaleType="fitXY" android:contentDescription="@null" />
-    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_shade" android:scaleType="fitXY" android:contentDescription="@null" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical"
-        android:paddingLeft="18dp" android:paddingRight="18dp" android:paddingTop="10dp" android:paddingBottom="10dp">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-            <TextView android:id="@+id/a_head" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Et-Tur 52:48" android:textColor="#CCFFFFFF" android:textSize="13dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" />
-            <TextView android:id="@+id/a_foot" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="10dp" android:textColor="#CCFFFFFF" android:textSize="13dp" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:singleLine="true" />
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_bg" android:contentDescription="@null" />
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_lines" android:contentDescription="@null" />
+    <ImageView android:layout_width="110dp" android:layout_height="72dp" android:layout_gravity="top|left" android:src="@drawable/widget_c1" android:contentDescription="@null" />
+    <ImageView android:layout_width="110dp" android:layout_height="72dp" android:layout_gravity="bottom|right" android:src="@drawable/widget_c2" android:contentDescription="@null" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingLeft="18dp" android:paddingRight="18dp" android:paddingTop="14dp" android:paddingBottom="13dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="17dp" android:orientation="horizontal">
+            <ImageView android:id="@+id/a_head" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="fitStart" android:contentDescription="@null" />
+            <ImageView android:id="@+id/a_foot" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_marginLeft="10dp" android:adjustViewBounds="true" android:scaleType="fitEnd" android:contentDescription="@null" />
         </LinearLayout>
-        <TextView android:id="@+id/a_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:text="@string/widget_open" android:textColor="#FFFFFF" android:textSize="17dp" android:fontFamily="sans-serif" android:lineSpacingMultiplier="1.12" android:includeFontPadding="false" android:maxLines="7" android:ellipsize="end" />
+        <ImageView android:id="@+id/a_text" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="6dp" android:scaleType="fitStart" android:contentDescription="@null" />
     </LinearLayout>
 </FrameLayout>

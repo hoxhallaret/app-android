@@ -7,7 +7,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -28,7 +27,7 @@ object WidgetData {
     private const val PREFS = "widget"
     private val PRAY = intArrayOf(0, 2, 3, 4, 5)          // Sabahu, Dreka, Ikindia, Akshami, Jacia (1 = Lindja, not a prayer)
 
-    class State(val city: String, val bg: Int, val ac: Int, val times: List<String>, val names: List<String>, val cur: Int,
+    class State(val city: String, val times: List<String>, val names: List<String>, val cur: Int,
                 val target: Long, val prev: Long, val to: String, val at: String, val next: String)
 
     fun save(ctx: Context, m: JSONObject) {
@@ -37,7 +36,6 @@ object WidgetData {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("j", m.toString()).apply()
     }
 
-    private fun color(s: String, f: Int) = try { Color.parseColor(s) } catch (e: Exception) { f }
     private fun key(c: Calendar) = String.format(java.util.Locale.US, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
     private fun millis(day: Calendar, hm: String): Long {
         val c = day.clone() as Calendar
@@ -64,7 +62,7 @@ object WidgetData {
             if (i != null) { target = at[i]; label = if (i == 2 && fri) to[6] else to[i]; hm = t[i] }
             else { val r = nRow ?: t; target = millis(day(1), r[0]); label = to[0]; hm = r[0] }
             val prev = if (last != null) at[last] else if (yRow != null) millis(day(-1), yRow[5]) else at[0] - 10 * 3600_000L
-            State(j.optString("city"), color(j.optString("bg"), 0xFF0E3A5A.toInt()), color(j.optString("ac"), 0xFF86BFDF.toInt()), t,
+            State(j.optString("city"), t,
                 names.take(6).mapIndexed { k, n -> if (k == 2 && fri) names[6] else n }, at.indexOfLast { it <= now }, target, prev, label, hm, if (nx == 2 && fri) names[6] else names[nx])
         }
     } catch (e: Exception) { null }
@@ -117,36 +115,29 @@ object WidgetData {
         }
     }
 
+    private fun RemoteViews.label(ctx: Context, s: State?, dp: Float, at: Boolean) {
+        val t = if (s == null) ctx.getString(R.string.widget_open) else if (fixed(ctx, s)) s.next else s.to
+        setImageViewBitmap(R.id.w_to, if (s == null) WidgetArt.line(ctx, dp * 0.85f, t to false) else if (at && !fixed(ctx, s)) { val i = t.lastIndexOf(' ') + 1; WidgetArt.line(ctx, dp, t.take(i) to false, t.drop(i) to true, " " + s.at to false) } else WidgetArt.lastBold(ctx, dp, t))
+        setContentDescription(R.id.w_to, if (s == null) t else "$t ${s.at}")
+    }
+
     private fun small(ctx: Context, s: State?): RemoteViews = RemoteViews(ctx.packageName, R.layout.widget_small).apply {
-        setOnClickPendingIntent(R.id.w_root, open(ctx)); count(ctx, this, s)
-        setInt(R.id.w_bg, "setColorFilter", s?.bg ?: 0xFF0E3A5A.toInt())
-        setTextViewText(R.id.w_to, if (s == null) ctx.getString(R.string.widget_open) else if (fixed(ctx, s)) s.next else "${s.to} · ${s.at}")
+        setOnClickPendingIntent(R.id.w_root, open(ctx)); count(ctx, this, s); label(ctx, s, 11.5f, true)
     }
 
     private fun big(ctx: Context, s: State?, o: Bundle?): RemoteViews = RemoteViews(ctx.packageName, R.layout.widget_big).apply {
         setOnClickPendingIntent(R.id.w_root, open(ctx)); count(ctx, this, s)
-        setInt(R.id.w_bg, "setColorFilter", s?.bg ?: 0xFF0E3A5A.toInt())
-        setTextViewText(R.id.w_to, if (s == null) ctx.getString(R.string.widget_open) else if (fixed(ctx, s)) s.next else s.to); setTextViewText(R.id.w_city, s?.city ?: "")
-        // low cells (small phones, 5-6 rows): the logo line gives its place to the times
-        val h = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
-        val low = h in 1..131
-        setViewVisibility(R.id.w_logo, if (low) View.GONE else View.VISIBLE); setViewVisibility(R.id.w_city, if (low) View.GONE else View.VISIBLE)
-        val tv = intArrayOf(R.id.w_t0, R.id.w_t1, R.id.w_t2, R.id.w_t3, R.id.w_t4, R.id.w_t5); val nv = intArrayOf(R.id.w_n0, R.id.w_n1, R.id.w_n2, R.id.w_n3, R.id.w_n4, R.id.w_n5)
+        // low cells (small phones, 5-6 rows): the logo gives its place to the countdown
+        val h = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0; val w = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+        setViewVisibility(R.id.w_logo, if (h in 1..112) View.GONE else View.VISIBLE)
         // tall and wide cells (most new phones): bigger letters
-        val roomy = h >= 180 && (o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0) >= 320
-        fun size(id: Int, dp: Float) = setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_DIP, dp)
-        size(R.id.w_count, if (roomy) 40f else 34f); size(R.id.w_time, if (roomy) 40f else 34f); size(R.id.w_to, if (roomy) 16f else 14f); size(R.id.w_city, if (roomy) 12.5f else 11.5f)
-        for (k in 0..5) { size(tv[k], if (roomy) 17.5f else 15f); size(nv[k], if (roomy) 12f else 10.5f) }
+        val roomy = h >= 170 && w >= 320
+        for (id in intArrayOf(R.id.w_count, R.id.w_time)) setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_DIP, if (roomy) 40f else if (w in 1..279) 29f else 35f)
+        label(ctx, s, if (roomy) 16f else if (w in 1..279) 12.5f else 14.5f, false)
         setViewVisibility(R.id.w_grid, if (s == null) View.INVISIBLE else View.VISIBLE); setViewVisibility(R.id.w_bar, if (s == null) View.INVISIBLE else View.VISIBLE)
         if (s != null) {
-            // black look (accent = white): the current time is white, the others softer; colour looks: accent colour
-            val mono = s.ac == Color.WHITE
-            for (k in 0..5) {
-                val on = k == s.cur
-                setTextViewText(tv[k], s.times[k]); setTextViewText(nv[k], s.names[k])
-                setTextColor(tv[k], if (on) s.ac else if (mono) 0xB3FFFFFF.toInt() else Color.WHITE)
-                setTextColor(nv[k], if (on) s.ac else 0xB3FFFFFF.toInt())
-            }
+            setImageViewBitmap(R.id.w_grid, WidgetArt.grid(ctx, s, ((if (w > 0) w else 320) - 32) * 0.5146f, ((if (h > 0) h else 150) - 26).coerceIn(60, 220).toFloat()))
+            setContentDescription(R.id.w_grid, s.city + ": " + (0..5).joinToString { s.names[it] + " " + s.times[it] })
             val now = System.currentTimeMillis()
             setProgressBar(R.id.w_bar, 1000, ((now - s.prev) * 1000 / (s.target - s.prev).coerceAtLeast(1)).toInt().coerceIn(0, 1000), false)
         }
