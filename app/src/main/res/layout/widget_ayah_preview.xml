@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- widget 4x2: one short ayah or hadith with its source; below, small, the next prayer (sizes in dp: big system fonts must not break it) -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/pa_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/pa_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_bg" android:tint="#0E3A5A" android:scaleType="fitXY" android:contentDescription="@null" />
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_shade" android:scaleType="fitXY" android:contentDescription="@null" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical"
+        android:paddingLeft="18dp" android:paddingRight="18dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/pa_head" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="El-Ahzab 33:70" android:textColor="#CCFFFFFF" android:textSize="13dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" />
+            <TextView android:id="@+id/pa_foot" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="10dp" android:textColor="#CCFFFFFF" android:textSize="13dp" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:singleLine="true" />
+        </LinearLayout>
+        <TextView android:id="@+id/pa_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:text="O besimtarë, frikësojuni Allahut dhe thoni vetëm të vërtetën." android:textColor="#FFFFFF" android:textSize="19dp" android:fontFamily="sans-serif" android:lineSpacingMultiplier="1.12" android:includeFontPadding="false" android:maxLines="7" android:ellipsize="end" />
+    </LinearLayout>
+</FrameLayout>

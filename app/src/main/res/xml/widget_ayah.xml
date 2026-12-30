@@ -2,5 +2,5 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"
     android:minWidth="250dp" android:minHeight="110dp" android:minResizeWidth="180dp" android:minResizeHeight="80dp"
     android:targetCellWidth="4" android:targetCellHeight="2" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen|keyguard"
-    android:updatePeriodMillis="0" android:initialLayout="@layout/widget_ayah" android:previewLayout="@layout/widget_ayah"
+    android:updatePeriodMillis="0" android:initialLayout="@layout/widget_ayah" android:previewLayout="@layout/widget_ayah_preview"
     android:description="@string/ayah_d" tools:targetApi="31" />
