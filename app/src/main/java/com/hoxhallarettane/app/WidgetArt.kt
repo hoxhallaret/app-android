@@ -74,7 +74,8 @@ object WidgetArt {
         var dp = 24f; var l: StaticLayout
         do {
             val p = paint(ctx, text, false, dp * d, 240)
-            l = StaticLayout.Builder.obtain(sp, 0, sp.length, p, w).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).setLineSpacing(0f, 1.02f).setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()
+            l = StaticLayout.Builder.obtain(sp, 0, sp.length, p, w).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).setLineSpacing(0f, 1.17f * p.textSize / (p.fontMetrics.descent - p.fontMetrics.ascent))   // lines close together (user 30 Dec 2026)
+                .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()
             dp -= 0.5f
         } while (l.height > h && dp > 8f)
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(b)

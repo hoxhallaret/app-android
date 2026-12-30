@@ -91,7 +91,7 @@ object AyahScreen {
         val w = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0; val h = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
         val body = if (s == null) ctx.getString(R.string.widget_open) else text; val i = head.indexOf(" · ").let { if (it < 0) head.length else it }
         setImageViewBitmap(R.id.a_head, WidgetArt.line(ctx, 13f, head.take(i) to true, head.drop(i) to false))
-        setImageViewBitmap(R.id.a_text, WidgetArt.ayah(ctx, body, (if (w > 0) w else 320) - 36f, ((if (h > 0) h else 150) - 70f).coerceIn(34f, 250f)))
+        setImageViewBitmap(R.id.a_text, WidgetArt.ayah(ctx, body, (if (w > 0) w else 320) - 36f, ((if (h > 0) h else 150) - 84f).coerceIn(34f, 250f)))
         setContentDescription(R.id.a_text, "$head. $body")
         val t = if (s == null) null else WidgetData.state(ctx)
         setViewVisibility(R.id.a_foot, if (t == null) View.GONE else View.VISIBLE)
