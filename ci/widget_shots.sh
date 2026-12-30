@@ -34,6 +34,16 @@ adb shell date 122413572026.50 >/dev/null; adb shell am broadcast -a android.int
 adb shell date 122422102026.00 >/dev/null; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; sleep 5; shot 5-naten
 # with the "Alarms & reminders" permission: the countdown turns by itself at the exact second
 adb shell appops set $PKG SCHEDULE_EXACT_ALARM allow 2>/dev/null; adb shell date 122413572026.50 >/dev/null; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; sleep 5; shot 6-me-leje-para; sleep 14; shot 7-me-leje-pas
+# ayah / hadith (user 30 Dec 2026): quiet reminder on the lock screen + its own widget
+adb shell locksettings set-disabled false 2>/dev/null || true
+adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity --es startHash kreu --ez noOnb true --ez pinAyah true >/dev/null; sleep 34
+shot a1-pyetja; for i in 1 2 3 4; do rm -f xy; tap 'Add automatically'; [ -s xy ] || tap 'Add to home screen'; [ -s xy ] && break; sleep 4; done; sleep 5
+adb shell input keyevent KEYCODE_HOME; sleep 4; shot a2-ajeti-ne-ekran
+adb shell cmd statusbar expand-notifications; sleep 3; shot a3-lista; adb shell cmd statusbar collapse; sleep 1
+adb shell input keyevent KEYCODE_SLEEP; sleep 4; adb shell input keyevent KEYCODE_WAKEUP; sleep 4; shot a4-ekrani-i-mbyllur
+adb shell input keyevent KEYCODE_MENU; adb shell wm dismiss-keyguard; sleep 2
+# three hours later another text comes by itself
+adb shell date 122417302026.00 >/dev/null; adb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1; sleep 6; adb shell input keyevent KEYCODE_HOME; sleep 3; shot a5-pas-3-oreve
 # the icon as the phone really draws it: list of all apps (the ring in the bottom row is the Pixel launcher's own "suggested app" mark)
 adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input swipe 540 1700 540 300 250; sleep 5; shot 8-lista
 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$PKG >/dev/null; sleep 5; shot 9-info

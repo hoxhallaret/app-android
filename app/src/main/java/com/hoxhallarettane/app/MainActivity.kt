@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
                     return try {
                         val html = (if (live) LiveWeb.index(this@MainActivity) else null) ?: bundledIndex() ?: throw Exception()
                         val i = html.indexOf("<head>")
-                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>window.HX_ANDROID_VER=" + appVersion() + ";window.HX_ANDROID_SRC=" + JSONObject.quote(installSource()) + ";window.HX_LIVE=" + (live && LiveWeb.active(this@MainActivity)) + ";window.HX_NVIB=" + nvib() + ";window.HX_WPIN=" + WidgetData.canPin(this@MainActivity) + ";" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
+                        val out = if (i >= 0) html.substring(0, i + 6) + "<script>window.HX_ANDROID_VER=" + appVersion() + ";window.HX_ANDROID_SRC=" + JSONObject.quote(installSource()) + ";window.HX_LIVE=" + (live && LiveWeb.active(this@MainActivity)) + ";window.HX_NVIB=" + nvib() + ";window.HX_EKRAN=1;window.HX_WPIN=" + WidgetData.canPin(this@MainActivity) + ";" + BRIDGE_JS + "</script>" + html.substring(i + 6) else html
                         WebResourceResponse("text/html", "utf-8", out.byteInputStream(Charsets.UTF_8))
                     } catch (e: Exception) { loader.shouldInterceptRequest(u) }
                 }
@@ -210,6 +210,11 @@ class MainActivity : ComponentActivity() {
         // automatic tests only: ask Android to place the widget (the same call as the button on the Namazi page)
         if (intent.getBooleanExtra("noOnb", false) && intent.getBooleanExtra("pinWidget", false)) web.postDelayed({ WidgetData.pin(this) }, 14_000)
 
+        // automatic tests only: the ayah reminder and its widget (the same calls as in Cilësimet → Në ekranin e telefonit)
+        if (intent.getBooleanExtra("noOnb", false) && intent.getBooleanExtra("pinAyah", false)) {
+            web.postDelayed({ js("window.HX&&HX.ek&&HX.ek.set('on',true)") }, 13_000); web.postDelayed({ AyahScreen.pin(this) }, 16_000)
+        }
+
         onBackPressedDispatcher.addCallback(this) { if (web.canGoBack()) web.goBack() else finish() }
     }
 
@@ -272,7 +277,7 @@ class MainActivity : ComponentActivity() {
     // coming back from the settings (e.g. "Alarms & reminders" allowed): arm the alarms again, now exact
     override fun onResume() {
         super.onResume(); PrayerNotifications.armBg(this); liveCheck()
-        val wc = applicationContext; Thread { WidgetData.refresh(wc) }.start()
+        val wc = applicationContext; Thread { WidgetData.refresh(wc); AyahScreen.refresh(wc) }.start()
         if (pinAsk) web.postDelayed({ widgetExact() }, 1500)
         if (askStep > 0) web.postDelayed({ askNext(false) }, 400) else ntfState()   // back from a permission screen: next question
         if (blockedWv > 0 && webViewMajor() >= MIN_RUNNABLE) recreate()   // WebView was just updated
@@ -333,6 +338,9 @@ class MainActivity : ComponentActivity() {
             "ntfState" -> ntfState()
             // home-screen widget: the table of the chosen city; "widgetPin" = the button "Vendose në ekran"
             "widget" -> { val c = applicationContext; Thread { WidgetData.save(c, m); WidgetData.refresh(c) }.start() }
+            // ayah / hadith on the phone's screen: the texts, how often, and the button "Vendose ajetin në ekran"
+            "ekran" -> { val c = applicationContext; Thread { AyahScreen.save(c, m); AyahScreen.refresh(c) }.start() }
+            "ekranPin" -> web.postDelayed({ AyahScreen.pin(this) }, 300)
             "widgetPin" -> { pinAsk = true; web.postDelayed({ WidgetData.pin(this) }, 300) }
             "notif" -> {
                 PrayerNotifications.scheduleBg(this, m)

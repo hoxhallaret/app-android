@@ -183,6 +183,7 @@ object PrayerNotifications {
 
 class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        AyahScreen.refresh(ctx)
         WidgetData.refresh(ctx)          // a prayer has come in: the widget counts to the next one
         PrayerNotifications.show(ctx, intent.getIntExtra("id", 0), intent.getStringExtra("title") ?: "Koha e namazit",
             intent.getStringExtra("body") ?: "", intent.getBooleanExtra("vib", false), intent.getStringExtra("hash") ?: "namazi",
@@ -196,7 +197,7 @@ class StopEzanReceiver : BroadcastReceiver() {
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) { PrayerNotifications.arm(ctx); WidgetData.refresh(ctx) }
+    override fun onReceive(ctx: Context, intent: Intent) { PrayerNotifications.arm(ctx); WidgetData.refresh(ctx); AyahScreen.refresh(ctx) }
 }
 
 class SoundToggleReceiver : BroadcastReceiver() {

@@ -56,6 +56,15 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_small" />
         </receiver>
 
+        <receiver android:name=".AyahWidget" android:exported="false" android:label="@string/ayah_n">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ayah" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
