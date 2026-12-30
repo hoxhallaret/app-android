@@ -346,6 +346,8 @@ class MainActivity : ComponentActivity() {
             "video" -> openExternal(Uri.parse("https://www.youtube.com/watch?v=" + m.optString("id")))
             "ntfFix" -> askNext(true)
             "ntfState" -> ntfState()
+            // reading or listening to the Qur'an: the screen does not go dark by itself (the power button still works)
+            "awake" -> if (m.optBoolean("on")) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             "rz" -> PlayService.state(applicationContext, m)      // the recitation: awake with the screen off, buttons of the car
             // home-screen widget: the table of the chosen city; "widgetPin" = the button "Vendose në ekran"
             "widget" -> { val c = applicationContext; Thread { WidgetData.save(c, m); WidgetData.refresh(c) }.start() }
