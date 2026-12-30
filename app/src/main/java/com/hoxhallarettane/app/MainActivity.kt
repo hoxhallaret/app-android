@@ -215,7 +215,12 @@ class MainActivity : ComponentActivity() {
             web.postDelayed({ js("window.HX&&HX.ek&&HX.ek.set('on',true)") }, 13_000); web.postDelayed({ AyahScreen.pin(this) }, 16_000)
         }
 
-        onBackPressedDispatcher.addCallback(this) { if (web.canGoBack()) web.goBack() else finish() }
+        // the buttons of the car, headphones and lock screen -> the page
+        PlayService.page = { k -> if (k.startsWith("@")) js("window.HX&&HX.rz&&HX.rz.at&&HX.rz.at(${k.drop(1).toLongOrNull() ?: 0})") else if (k in setOf("play", "pause", "next", "prev", "stop")) js("window.HX&&HX.rz&&HX.rz.key&&HX.rz.key('$k')") }
+        // automatic tests only: the recitation starts by itself ("112" = surah inside the app)
+        if (intent.getBooleanExtra("noOnb", false)) intent.getStringExtra("rz")?.toIntOrNull()?.let { n -> web.postDelayed({ js("window.HX&&HX.rz&&HX.rz.play($n,'mishary-alafasy',0)") }, 14_000) }
+
+        onBackPressedDispatcher.addCallback(this) { if (web.canGoBack()) web.goBack() else if (PlayService.playing) moveTaskToBack(true) else finish() }   // while the Qur'an plays, "back" only hides the app
     }
 
     // Old phones that never updated "Android System WebView" (the browser engine inside the app): the page has
@@ -272,6 +277,11 @@ class MainActivity : ComponentActivity() {
         catch (e: Exception) {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$id"))) } catch (e2: Exception) {}
         }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) { PlayService.page = null; PlayService.playing = false; stopService(Intent(this, PlayService::class.java)) }
+        super.onDestroy()
     }
 
     // coming back from the settings (e.g. "Alarms & reminders" allowed): arm the alarms again, now exact
@@ -336,6 +346,7 @@ class MainActivity : ComponentActivity() {
             "video" -> openExternal(Uri.parse("https://www.youtube.com/watch?v=" + m.optString("id")))
             "ntfFix" -> askNext(true)
             "ntfState" -> ntfState()
+            "rz" -> PlayService.state(applicationContext, m)      // the recitation: awake with the screen off, buttons of the car
             // home-screen widget: the table of the chosen city; "widgetPin" = the button "Vendose në ekran"
             "widget" -> { val c = applicationContext; Thread { WidgetData.save(c, m); WidgetData.refresh(c) }.start() }
             // ayah / hadith on the phone's screen: the texts, how often, and the button "Vendose ajetin në ekran"
