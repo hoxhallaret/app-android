@@ -17,8 +17,8 @@ import org.json.JSONObject
 import java.util.Calendar
 
 /**
- * Home-screen widgets (user 23 Dec 2026): "sa ka deri në Ikindi / Jaci". Big = countdown + the six times of the day,
- * small = countdown only. The page sends the table of the chosen city (namazi.js widgetSend), kept on the phone, so the
+ * Home-screen widget (user 23 Dec 2026): "sa ka deri në Ikindi / Jaci". Countdown + the six times of the day
+ * (the small one with the countdown only was removed, user 30 Dec 2026: "s'ka nevojë"). The page sends the table of the chosen city (namazi.js widgetSend), kept on the phone, so the
  * widget works for months without internet and without opening the app. The seconds are counted by the phone's own
  * Chronometer view: nothing of ours runs in the background; only one light alarm (it never wakes a sleeping phone)
  * turns the widget to the next prayer.
@@ -73,11 +73,10 @@ object WidgetData {
     @Synchronized fun refresh(ctx: Context) {
         try {
             val m = AppWidgetManager.getInstance(ctx) ?: return
-            val bigIds = ids(ctx, PrayerWidget::class.java); val smallIds = ids(ctx, PrayerWidgetSmall::class.java)
-            if (bigIds.isEmpty() && smallIds.isEmpty()) return
+            val bigIds = ids(ctx, PrayerWidget::class.java)
+            if (bigIds.isEmpty()) return
             val s = state(ctx)
             bigIds.forEach { m.updateAppWidget(it, big(ctx, s, m.getAppWidgetOptions(it))) }
-            smallIds.forEach { m.updateAppWidget(it, small(ctx, s)) }
             alarm(ctx, s)
         } catch (e: Exception) { android.util.Log.w("HXWIDGET", "refresh", e) }
     }
@@ -121,10 +120,6 @@ object WidgetData {
         setContentDescription(R.id.w_to, if (s == null) t else "$t ${s.at}")
     }
 
-    private fun small(ctx: Context, s: State?): RemoteViews = RemoteViews(ctx.packageName, R.layout.widget_small).apply {
-        setOnClickPendingIntent(R.id.w_root, open(ctx)); count(ctx, this, s); label(ctx, s, 11.5f, true)
-    }
-
     private fun big(ctx: Context, s: State?, o: Bundle?): RemoteViews = RemoteViews(ctx.packageName, R.layout.widget_big).apply {
         setOnClickPendingIntent(R.id.w_root, open(ctx)); count(ctx, this, s)
         // low cells (small phones, 5-6 rows): the logo gives its place to the countdown
@@ -145,13 +140,13 @@ object WidgetData {
 
     /** the button "Vendose në ekran": Android itself asks where to put the widget (Android 8+) */
     fun canPin(ctx: Context) = Build.VERSION.SDK_INT >= 26 && try { ctx.getSystemService(AppWidgetManager::class.java).isRequestPinAppWidgetSupported } catch (e: Exception) { false }
-    fun placed(ctx: Context) = try { ids(ctx, PrayerWidget::class.java).isNotEmpty() || ids(ctx, PrayerWidgetSmall::class.java).isNotEmpty() } catch (e: Exception) { false }
+    fun placed(ctx: Context) = try { ids(ctx, PrayerWidget::class.java).isNotEmpty() } catch (e: Exception) { false }
     fun pin(ctx: Context) { if (Build.VERSION.SDK_INT >= 26 && canPin(ctx)) ctx.getSystemService(AppWidgetManager::class.java).requestPinAppWidget(ComponentName(ctx, PrayerWidget::class.java), null, null) }
 
     const val ACTION = "com.hoxhallarettane.app.WIDGET"
 }
 
-open class PrayerWidget : AppWidgetProvider() {
+class PrayerWidget : AppWidgetProvider() {
     override fun onReceive(ctx: Context, intent: Intent) {
         super.onReceive(ctx, intent)
         when (intent.action) { WidgetData.ACTION, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_BOOT_COMPLETED -> WidgetData.refresh(ctx) }
@@ -160,4 +155,3 @@ open class PrayerWidget : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(ctx: Context, m: AppWidgetManager, id: Int, o: Bundle) { WidgetData.refresh(ctx) }
 }
 
-class PrayerWidgetSmall : PrayerWidget()
