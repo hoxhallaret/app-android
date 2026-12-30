@@ -12,7 +12,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -31,7 +30,7 @@ object AyahScreen {
     private const val NID = 8800
     const val ACTION = "com.hoxhallarettane.app.EKRAN"
 
-    private class St(val on: Boolean, val every: Long, val items: JSONArray)
+    private class St(val on: Boolean, val every: Long, val items: JSONArray, val ar: Boolean)
 
     fun save(ctx: Context, m: JSONObject) {
         val items = m.optJSONArray("i") ?: return
@@ -44,7 +43,7 @@ object AyahScreen {
         val j = JSONObject(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("j", "{}") ?: "{}")
         val a = j.optJSONArray("i")
         if (a == null || a.length() == 0) null
-        else St(j.optBoolean("on"), j.optLong("e", 3).coerceIn(1, 24) * 3600_000L, a)
+        else St(j.optBoolean("on"), j.optLong("e", 3).coerceIn(1, 24) * 3600_000L, a, j.optString("v") == AJETE_V)
     } catch (e: Exception) { null }
 
     private fun slot(s: St, now: Long) = (now + TimeZone.getDefault().getOffset(now)) / s.every
@@ -55,12 +54,13 @@ object AyahScreen {
         try {
             val w = ids(ctx); val s = load(ctx)
             val m = AppWidgetManager.getInstance(ctx)
-            if (s == null) { w.forEach { m?.updateAppWidget(it, view(ctx, null, "", "", null)) }; return }
+            if (s == null) { w.forEach { m?.updateAppWidget(it, view(ctx, null, "", "", "", null)) }; return }
             val now = System.currentTimeMillis(); val k = slot(s, now); val x = s.items.getJSONArray((k % s.items.length()).toInt())
             val head = x.optString(0); val text = x.optString(1)
-            w.forEach { m?.updateAppWidget(it, view(ctx, s, head, text, m.getAppWidgetOptions(it))) }
+            val ar = if (s.ar) x.optString(2) else ""          // Arabic of an ayah, only in the letters of our own font
+            w.forEach { m?.updateAppWidget(it, view(ctx, s, head, text, ar, m.getAppWidgetOptions(it))) }
             val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            if (s.on && p.getString("shown", "") != "$k|$text") { p.edit().putString("shown", "$k|$text").apply(); remind(ctx, head, text, s.every) }
+            if (s.on && p.getString("shown", "") != "$k|$text") { p.edit().putString("shown", "$k|$text").apply(); remind(ctx, s, head, text, ar) }
             if (s.on || w.isNotEmpty()) {
                 val at = (k + 1) * s.every - TimeZone.getDefault().getOffset(now) + 2000
                 // RTC, not RTC_WAKEUP: waits until the phone is awake by itself, so it costs no battery
@@ -75,27 +75,26 @@ object AyahScreen {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     /** no sound, no vibration, one single reminder that changes its text (never a pile of them) */
-    private fun remind(ctx: Context, head: String, text: String, every: Long) {
+    private fun remind(ctx: Context, s: St, head: String, text: String, ar: String) {
         if (Build.VERSION.SDK_INT >= 26) ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CH, ctx.getString(R.string.ayah_n), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 setSound(null, null); enableVibration(false); setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
         val n = NotificationCompat.Builder(ctx, CH).setSmallIcon(R.drawable.ic_stat_namaz).setContentTitle(head).setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .apply { if (ar.isEmpty()) setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                else { setStyle(NotificationCompat.DecoratedCustomViewStyle()); setCustomBigContentView(view(ctx, s, head, text, ar, null, R.layout.notif_ayah)) } }
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_REMINDER).setOnlyAlertOnce(true).setSilent(true).setShowWhen(false).setAutoCancel(true)
-            .setTimeoutAfter(every + 3600_000L).setContentIntent(open(ctx, 9102)).build()
+            .setTimeoutAfter(s.every + 3600_000L).setContentIntent(open(ctx, 9102)).build()
         try { NotificationManagerCompat.from(ctx).notify(NID, n) } catch (e: SecurityException) { }
     }
 
-    private fun view(ctx: Context, s: St?, head: String, text: String, o: Bundle?) = RemoteViews(ctx.packageName, R.layout.widget_ayah).apply {
+    private fun view(ctx: Context, s: St?, head: String, text: String, ar: String, o: Bundle?, layout: Int = R.layout.widget_ayah) = RemoteViews(ctx.packageName, layout).apply {
         setOnClickPendingIntent(R.id.a_root, open(ctx, 9103))
         val w = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0; val h = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
         val body = if (s == null) ctx.getString(R.string.widget_open) else text; val i = head.indexOf(" · ").let { if (it < 0) head.length else it }
         setImageViewBitmap(R.id.a_head, WidgetArt.line(ctx, 13f, head.take(i) to true, head.drop(i) to false))
-        setImageViewBitmap(R.id.a_text, WidgetArt.ayah(ctx, body, (if (w > 0) w else 320) - 36f, ((if (h > 0) h else 150) - 84f).coerceIn(34f, 250f)))
+        setImageViewBitmap(R.id.a_text, WidgetArt.ayah(ctx, body, (if (w > 0) w else 320) - 36f, ((if (h > 0) h else 176) - 53f).coerceIn(34f, 270f), ar))
         setContentDescription(R.id.a_text, "$head. $body")
-        val t = if (s == null) null else WidgetData.state(ctx)
-        setViewVisibility(R.id.a_foot, if (t == null) View.GONE else View.VISIBLE)
-        if (t != null) setImageViewBitmap(R.id.a_foot, WidgetArt.line(ctx, 13f, t.next + " " to false, t.at to true))
     }
 
     fun pin(ctx: Context) { if (Build.VERSION.SDK_INT >= 26 && WidgetData.canPin(ctx)) ctx.getSystemService(AppWidgetManager::class.java).requestPinAppWidget(ComponentName(ctx, AyahWidget::class.java), null, null) }

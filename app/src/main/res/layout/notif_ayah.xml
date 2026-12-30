@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the open reminder (notification) with an ayah: the same as widget_ayah.xml: one short ayah or hadith with its source (drawn in the app's own letters by WidgetArt) -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/a_root" android:layout_width="match_parent" android:layout_height="176dp">
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_bg" android:contentDescription="@null" />
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_lines" android:contentDescription="@null" />
+    <ImageView android:layout_width="110dp" android:layout_height="72dp" android:layout_gravity="top|left" android:src="@drawable/widget_c1" android:contentDescription="@null" />
+    <ImageView android:layout_width="110dp" android:layout_height="72dp" android:layout_gravity="bottom|right" android:src="@drawable/widget_c2" android:contentDescription="@null" />
+    <!-- user 30 Dec 2026: only the source and the words, in the middle (ayat: Arabic + translation; hadith: Albanian); no prayer times here -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal" android:paddingLeft="18dp" android:paddingRight="18dp" android:paddingTop="14dp" android:paddingBottom="14dp">
+        <ImageView android:id="@+id/a_head" android:layout_width="match_parent" android:layout_height="17dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+        <ImageView android:id="@+id/a_text" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+    </LinearLayout>
+</FrameLayout>

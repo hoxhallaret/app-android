@@ -65,20 +65,28 @@ object WidgetArt {
         override fun updateMeasureState(p: TextPaint) { p.typeface = f }
         override fun updateDrawState(p: TextPaint) { p.typeface = f; p.alpha = 255 }
     }
-    /** the whole text always fits: biggest letters that have room, balanced lines in the middle, the key words ExtraBold */
-    fun ayah(ctx: Context, text: String, wDp: Float, hDp: Float): Bitmap {
+    private fun lines(s: CharSequence, p: TextPaint, w: Int, line: Float) = StaticLayout.Builder.obtain(s, 0, s.length, p, w).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false)
+        .setLineSpacing(0f, line * p.textSize / (p.fontMetrics.descent - p.fontMetrics.ascent)).setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()
+
+    /** the whole text always fits: biggest letters that have room, balanced close lines in the middle, the key words ExtraBold;
+     *  an ayah has its Arabic (the Mushaf letters of res/font/ajete.ttf) above the translation */
+    fun ayah(ctx: Context, text: String, wDp: Float, hDp: Float, ar: String = ""): Bitmap {
         val d = scale(ctx); val w = (wDp * d).toInt().coerceAtLeast(50); val h = (hDp * d).toInt().coerceAtLeast(20)
         val sp = SpannableString(text); val bold = face(ctx, text, true)
         val words = Regex("\\S+").findAll(text).toList(); val long = words.maxByOrNull { it.value.length }
         words.filter { it === long || STRONG.containsMatchIn(it.value) }.forEach { sp.setSpan(Bold(bold), it.range.first, it.range.last + 1, 0) }
-        var dp = 24f; var l: StaticLayout
+        val q = if (ar.isEmpty()) null else try { ResourcesCompat.getFont(ctx, R.font.ajete) } catch (e: Exception) { null }
+        var dp = if (q == null) 24f else 19f; var l: StaticLayout; var a: StaticLayout?; var gap: Float
         do {
-            val p = paint(ctx, text, false, dp * d, 240)
-            l = StaticLayout.Builder.obtain(sp, 0, sp.length, p, w).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).setLineSpacing(0f, 1.17f * p.textSize / (p.fontMetrics.descent - p.fontMetrics.ascent))   // lines close together (user 30 Dec 2026)
-                .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()
+            l = lines(sp, paint(ctx, text, false, dp * d, 240), w, 1.17f)
+            a = q?.let { f -> lines(ar, TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = f; textSize = dp * AR * d; color = -1 }, w, 1.5f) }
+            gap = if (a == null) 0f else dp * 0.35f * d
             dp -= 0.5f
-        } while (l.height > h && dp > 8f)
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(b)
-        c.translate(0f, ((h - l.height) / 2f).coerceAtLeast(0f)); l.draw(c); return b
+        } while (l.height + gap + (a?.height ?: 0) > h && dp > 7f)
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(b); val ah = a?.height ?: 0
+        c.translate(0f, ((h - l.height - gap - ah) / 2f).coerceAtLeast(0f))
+        if (a != null) { a.draw(c); c.translate(0f, ah + gap) }
+        l.draw(c); return b
     }
+    private const val AR = 1.5f          // the Arabic is bigger than the translation
 }
