@@ -150,6 +150,10 @@ class MainActivity : ComponentActivity() {
                         WebResourceResponse("text/html", "utf-8", out.byteInputStream(Charsets.UTF_8))
                     } catch (e: Exception) { loader.shouldInterceptRequest(u) }
                 }
+                // the button "Dëgjo ezanin" (31 Dec 2026): the phone's own recording (res/raw), so it plays at once and without internet
+                if (u.host == "appassets.androidplatform.net" && u.path == "/assets/www/audio/ezan.mp3") {
+                    try { return WebResourceResponse("audio/ogg", null, resources.openRawResource(R.raw.ezan)) } catch (e: Exception) {}
+                }
                 // the other files of the live page (only while a live page is used; otherwise exactly as before)
                 val path = u.path ?: ""
                 if (live && u.host == "appassets.androidplatform.net" && path.startsWith("/assets/www/") && LiveWeb.active(this@MainActivity)) {
