@@ -142,12 +142,10 @@ object PrayerNotifications {
             .setColor(0xFFF07D1F.toInt())
             .setContentTitle(title).setContentText(body)
         if (big.isNotEmpty()) {
-            // our own look (user's design, 30 Nov): the logo, small "EZANI PO THËRRET", the prayer's name big in the
+            // our own look (user's design, 30 Nov; 1 Jan 2027: only ONE icon, the app's own, drawn by the phone): small "EZANI PO THËRRET", the prayer's name big in the
             // middle, time and place under it. The system adds the app name and the time above it.
             fun rv(layout: Int) = RemoteViews(ctx.packageName, layout).apply {
                 setTextViewText(R.id.kicker, kicker); setTextViewText(R.id.big, big); setTextViewText(R.id.sub, sub)
-                val res = if (icon.isNotEmpty()) ctx.resources.getIdentifier("notif_$icon", "drawable", ctx.packageName) else 0
-                if (res != 0) setImageViewResource(R.id.picon, res) else setViewVisibility(R.id.picon, android.view.View.INVISIBLE)
             }
             nb.setStyle(NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomContentView(rv(R.layout.notif_prayer))
