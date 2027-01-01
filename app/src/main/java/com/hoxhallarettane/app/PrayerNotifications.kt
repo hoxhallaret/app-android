@@ -144,8 +144,15 @@ object PrayerNotifications {
         if (big.isNotEmpty()) {
             // our own look (user's design, 30 Nov; 1 Jan 2027: only ONE icon, the app's own, drawn by the phone): small "EZANI PO THËRRET", the prayer's name big in the
             // middle, time and place under it. The system adds the app name and the time above it.
+            // user 1 Jan 2027: the dhikr shows ONLY its name ("Dhikri i" light + "mbrëmjes" extra bold), a bit bigger
+            val alone = kicker.isEmpty() && sub.isEmpty(); val cut = big.lastIndexOf(' ')
+            val name: CharSequence = if (!alone || cut < 1) big else android.text.SpannableString(big).apply {
+                setSpan(android.text.style.TypefaceSpan("sans-serif-light"), 0, cut, 0); setSpan(android.text.style.TypefaceSpan("sans-serif-black"), cut, big.length, 0) }
             fun rv(layout: Int) = RemoteViews(ctx.packageName, layout).apply {
-                setTextViewText(R.id.kicker, kicker); setTextViewText(R.id.big, big); setTextViewText(R.id.sub, sub)
+                setTextViewText(R.id.kicker, kicker); setTextViewText(R.id.big, name); setTextViewText(R.id.sub, sub)
+                if (kicker.isEmpty()) setViewVisibility(R.id.kicker, android.view.View.GONE)
+                if (sub.isEmpty()) setViewVisibility(R.id.sub, android.view.View.GONE)
+                if (alone) setTextViewTextSize(R.id.big, android.util.TypedValue.COMPLEX_UNIT_SP, if (layout == R.layout.notif_prayer) 21f else 25f)
             }
             nb.setStyle(NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomContentView(rv(R.layout.notif_prayer))
