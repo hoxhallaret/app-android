@@ -31,6 +31,6 @@ adb shell dumpsys notification noredact > $S/dumpsys.txt 2>&1; grep -n -A6 "nama
 adb shell cmd statusbar collapse; sleep 2
 adb shell cmd notification cancel_all 2>/dev/null; adb shell service call notification 1 >/dev/null 2>&1
 adb shell input keyevent KEYCODE_SLEEP; sleep 6
-adb shell sh /data/local/tmp/n.sh; sleep 1; adb shell "sed 's/mbrëmjes/mëngjesit/g' /data/local/tmp/d.sh > /data/local/tmp/e.sh; sh /data/local/tmp/e.sh"; sleep 3
+adb shell sh /data/local/tmp/n.sh; sleep 1; adb shell "sed 's/mbrëmjes/mëngjesit/g;s/--ei id 2/--ei id 3/' /data/local/tmp/d.sh > /data/local/tmp/e.sh; sh /data/local/tmp/e.sh"; sleep 3
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4; shot 3-ekrani-i-fikur
 ls -la $S
