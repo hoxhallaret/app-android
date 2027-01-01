@@ -66,26 +66,33 @@ object LiveWeb {
         if (busy || now - lastCheck < 5 * 60_000) return
         busy = true; lastCheck = now
         Thread {
+            var ok = false
             try {
-                val html = get(SITE + "index.html?t=$now")?.toString(Charsets.UTF_8) ?: return@Thread
-                if (!html.contains("<head>") || !html.contains("app.js")) return@Thread
-                val cur = index(ctx) ?: bundled()
-                if (html == cur) return@Thread
-                // every file of the new page with a version: all must be saved before the switch
-                val refs = Regex("""(?:src|href)="([^"#:]+)\?([^"#]*v=[^"#]*)"""").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toSet()
-                for ((rel, q) in refs) {
-                    val f = file(ctx, rel, q)
-                    if (!f.exists() && !download(SITE + rel + "?" + q, f)) return@Thread
-                }
-                val t = File(dir(ctx), "index.html.tmp"); t.writeText(html, Charsets.UTF_8)
-                if (t.renameTo(idx(ctx))) {
-                    // drop files of older pages (a file still needed is downloaded again when asked for)
-                    val keep = refs.map { key(it.first, it.second) }.toSet()
-                    File(dir(ctx), "f").listFiles()?.forEach { if (it.name !in keep) it.delete() }
-                    onNew()
-                }
+                // 1 Jan 2027: the internet often comes a few seconds after the app opens; then try again at once, not after 5 minutes
+                for (wait in longArrayOf(0, 4_000, 10_000, 20_000, 40_000)) { if (wait > 0) Thread.sleep(wait); ok = once(ctx, bundled, onNew); if (ok) break }
             } catch (e: Exception) {
-            } finally { busy = false }
+            } finally { busy = false; if (!ok) lastCheck = 0L }   // still nothing: the next time he comes to the app it is tried again
         }.start()
+    }
+
+    /** one try; true = the phone has the newest page, false = no internet or a file did not come */
+    private fun once(ctx: Context, bundled: () -> String?, onNew: () -> Unit): Boolean {
+        val html = get(SITE + "index.html?t=${System.currentTimeMillis()}")?.toString(Charsets.UTF_8) ?: return false
+        if (!html.contains("<head>") || !html.contains("app.js")) return false
+        val cur = index(ctx) ?: bundled()
+        if (html == cur) return true
+        // every file of the new page with a version: all must be saved before the switch
+        val refs = Regex("""(?:src|href)="([^"#:]+)\?([^"#]*v=[^"#]*)"""").findAll(html).map { it.groupValues[1] to it.groupValues[2] }.toSet()
+        for ((rel, q) in refs) {
+            val f = file(ctx, rel, q)
+            if (!f.exists() && !download(SITE + rel + "?" + q, f)) return false
+        }
+        val t = File(dir(ctx), "index.html.tmp"); t.writeText(html, Charsets.UTF_8)
+        if (!t.renameTo(idx(ctx))) return false
+        // drop files of older pages (a file still needed is downloaded again when asked for)
+        val keep = refs.map { key(it.first, it.second) }.toSet()
+        File(dir(ctx), "f").listFiles()?.forEach { if (it.name !in keep) it.delete() }
+        onNew()
+        return true
     }
 }
