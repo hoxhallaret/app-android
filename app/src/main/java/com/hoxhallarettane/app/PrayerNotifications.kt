@@ -174,14 +174,9 @@ object PrayerNotifications {
         if (vib && ez) {
             val stop = PendingIntent.getBroadcast(ctx, 7000 + id, Intent(ctx, StopEzanReceiver::class.java).putExtra("nid", 2000 + id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            nb.addAction(0, "⏹ Ndal ezanin", stop)
+            nb.addAction(0, if (kicker.any { it in 'А'..'я' }) "⏹ Сопри го езанот" else "⏹ Ndal ezanin", stop)
         }
-        // user 5 Dec: on every prayer notification one button to switch the sound: "Ndal zërin" / "Me zë" (all prayers)
-        if (big.isNotEmpty()) {
-            val act = PendingIntent.getBroadcast(ctx, 5000 + id, Intent(ctx, SoundToggleReceiver::class.java).putExtra("vib", !vib).putExtra("nid", 2000 + id),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            nb.addAction(0, if (vib) "🔕 Ndal zërin (të gjitha)" else "🔔 Me zë (të gjitha)", act)
-        }
+        // user 1 Jan 2027: the ONLY button is "Ndal ezanin" (no "Ndal zërin" any more); the sound is switched in the app, Cilësimet
         try { NotificationManagerCompat.from(ctx).notify(2000 + id, nb.build()) } catch (e: SecurityException) { /* permission not granted */ }
     }
 }
@@ -203,13 +198,4 @@ class StopEzanReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) { PrayerNotifications.arm(ctx); WidgetData.refresh(ctx); AyahScreen.refresh(ctx) }
-}
-
-class SoundToggleReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) {
-        val vib = intent.getBooleanExtra("vib", false)
-        PrayerNotifications.setVib(ctx, vib)
-        NotificationManagerCompat.from(ctx).cancel(intent.getIntExtra("nid", 0))
-        android.widget.Toast.makeText(ctx, if (vib) "Njoftimet e namazit tani me zë" else "Njoftimet e namazit tani pa zë", android.widget.Toast.LENGTH_LONG).show()
-    }
 }

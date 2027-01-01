@@ -36,7 +36,6 @@
         <service android:name=".PlayService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
 
         <receiver android:name=".PrayerAlarmReceiver" android:exported="false" />
-        <receiver android:name=".SoundToggleReceiver" android:exported="false" />
         <receiver android:name=".StopEzanReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
