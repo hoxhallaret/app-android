@@ -141,6 +141,7 @@ object PrayerNotifications {
             .setSmallIcon(R.drawable.ic_stat_namaz)
             .setColor(0xFFF07D1F.toInt())
             .setContentTitle(title).setContentText(body)
+            .setGroup("hx$id")          // each one stands alone: bundled by the phone, our own look (light + extra bold) would be lost
         if (big.isNotEmpty()) {
             // our own look (user's design, 30 Nov; 1 Jan 2027: only ONE icon, the app's own, drawn by the phone): small "EZANI PO THËRRET", the prayer's name big in the
             // middle, time and place under it. The system adds the app name and the time above it.
