@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Small notification icon: the app's own mark, kufi + badge + tick (one colour, as Android requires). Made by tools/ikona_njoftimit.py -->
+<!-- Small notification icon: a dome under stars (white, as Android requires). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M1.6,18.6C1.2,10.2 4.6,3.6 12,3.6C19.4,3.6 22.8,10.2 22.4,18.6C22.35,19.5 21.9,19.9 21,20C15,20.9 9,20.9 3,20C2.1,19.9 1.65,19.5 1.6,18.6ZM12.00,6.95L11.03,7.86L9.77,7.46L9.29,8.70L7.97,8.89L8.08,10.21L6.98,10.95L7.65,12.10L6.98,13.25L8.08,13.99L7.97,15.31L9.29,15.50L9.77,16.74L11.03,16.34L12.00,17.25L12.97,16.34L14.23,16.74L14.71,15.50L16.03,15.31L15.92,13.99L17.02,13.25L16.35,12.10L17.02,10.95L15.92,10.21L16.03,8.89L14.71,8.70L14.23,7.46L12.97,7.86Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M9.0,12.3L10.3,11.0L11.6,12.4L14.25,9.0L15.5,10.0L11.7,14.9Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M4,20h16v1.5H4z M6.5,20v-4.5a5.5,5.5 0,0 1,11 0V20h-1.8v-4.5a3.7,3.7 0,0 0,-7.4 0V20z M11.3,8.3h1.4v2.4h-1.4z M12,6.4a0.9,0.9 0,1 1,0 1.8a0.9,0.9 0,1 1,0 -1.8z M5,3.5l0.5,1.2l1.2,0.5l-1.2,0.5l-0.5,1.2l-0.5,-1.2l-1.2,-0.5l1.2,-0.5z M19,3.2a0.8,0.8 0,1 1,0 1.6a0.8,0.8 0,1 1,0 -1.6z" />
 </vector>
