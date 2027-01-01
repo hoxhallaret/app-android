@@ -33,4 +33,6 @@ adb shell cmd notification cancel_all 2>/dev/null; adb shell service call notifi
 adb shell input keyevent KEYCODE_SLEEP; sleep 6
 adb shell sh /data/local/tmp/n.sh; sleep 1; adb shell "sed 's/mbrëmjes/mëngjesit/g;s/--ei id 2/--ei id 3/' /data/local/tmp/d.sh > /data/local/tmp/e.sh; sh /data/local/tmp/e.sh"; sleep 3
 adb shell input keyevent KEYCODE_WAKEUP; sleep 4; shot 3-ekrani-i-fikur
+adb shell dumpsys notification noredact > $S/dumpsys_lock.txt 2>&1; adb shell dumpsys window policy | grep -i "showing\|keyguard" > $S/lock_state.txt 2>&1
+adb shell cmd statusbar expand-notifications; sleep 3; shot 4-lista-ne-ekranin-e-fikur
 ls -la $S
