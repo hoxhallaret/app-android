@@ -5,6 +5,10 @@ S=rz; mkdir -p $S; PKG=com.hoxhallarettane.app
 adb wait-for-device; for i in $(seq 1 90); do adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1 && break; sleep 3; done; sleep 15
 adb install -r "$(find out -name Hoxhallaret.apk | head -1)" | tail -1
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+# play and stop at once, 12 times: the app must stay open and no service may stay behind
+adb logcat -c; adb shell am start -n $PKG/.MainActivity --ez noOnb true --ez rzFlash true >/dev/null; sleep 40
+echo "FLASH app open (want a number): $(adb shell pidof $PKG) | stops that waited: $(adb logcat -d | grep -c 'stop waits') | crashes (want 0): $(adb logcat -d | grep -c 'FATAL EXCEPTION\|DidNotStartInTime\|did not then call') | services left (want 0): $(adb shell dumpsys activity services $PKG | grep -c 'ServiceRecord.*PlayService')" | tee $S/flash.txt
+adb shell am force-stop $PKG; sleep 2
 adb shell screenrecord --time-limit 58 --bit-rate 4000000 /sdcard/v.mp4 &   # short film: starts, notification, app in the background
 adb logcat -c; adb shell am start -n $PKG/.MainActivity --es startHash kreu --ez noOnb true --es rz 113 >/dev/null; sleep 24
 adb shell screencap -p /sdcard/a.png; adb pull /sdcard/a.png $S/1-luan.png >/dev/null
@@ -32,4 +36,4 @@ echo "STOPPED 45 s (want Asleep or Dozing): $(adb shell dumpsys power | grep -m1
 adb pull /sdcard/v.mp4 $S/video.mp4 >/dev/null
 adb logcat -d -v time | grep -i "MediaSession\|MediaButton" | tail -60 > $S/ms.txt
 adb logcat -d -v time | grep "HXRZ" >> $S/log.txt; adb logcat -d | grep -A12 "FATAL EXCEPTION" | grep -A12 hoxhallar > $S/crash.txt
-cat $S/log.txt; echo CRASH; cat $S/crash.txt
+cat $S/flash.txt $S/log.txt; echo CRASH; cat $S/crash.txt

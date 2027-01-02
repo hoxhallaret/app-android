@@ -224,6 +224,11 @@ class MainActivity : ComponentActivity() {
         // automatic tests only: the recitation starts by itself ("112" = surah inside the app)
         if (intent.getBooleanExtra("noOnb", false)) intent.getStringExtra("rz")?.toIntOrNull()?.let { n -> web.postDelayed({ js("window.HX&&HX.rz&&HX.rz.play($n,'mishary-alafasy',0)") }, 14_000) }
 
+        // automatic tests only: play and stop at once, many times (the app must stay open)
+        if (intent.getBooleanExtra("noOnb", false) && intent.getBooleanExtra("rzFlash", false)) for (n in 1..12) web.postDelayed({
+            PlayService.state(applicationContext, JSONObject("""{"on":true,"title":"Provë $n","sub":"-"}""")); PlayService.state(applicationContext, JSONObject("""{"stop":1}"""))
+        }, 9_000L + n * 400L)
+
         onBackPressedDispatcher.addCallback(this) { if (web.canGoBack()) web.goBack() else if (PlayService.playing) moveTaskToBack(true) else finish() }   // while the Qur'an plays, "back" only hides the app
     }
 
@@ -284,7 +289,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing) { PlayService.page = null; PlayService.playing = false; stopService(Intent(this, PlayService::class.java)) }
+        if (isFinishing) { PlayService.page = null; PlayService.halt(this) }
         super.onDestroy()
     }
 

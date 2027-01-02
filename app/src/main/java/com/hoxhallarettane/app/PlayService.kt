@@ -70,7 +70,9 @@ class PlayService : Service() {
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
         front()
-        i?.action?.let { if (it.startsWith("rz.")) send(it.substring(3)) }
+        val k = i?.action
+        if (k != null && k.startsWith("rz.")) send(k.substring(3)) else if (waits > 0) waits--
+        if (quit && waits == 0) stopSelf(id)          // stopped before it had really started: now it may go
         return START_NOT_STICKY
     }
 
@@ -116,7 +118,7 @@ class PlayService : Service() {
         return b.build()
     }
 
-    override fun onTaskRemoved(i: Intent?) { stopSelf() }      // he swiped the app away: the page is gone, so is the sound
+    override fun onTaskRemoved(i: Intent?) { halt(this) }      // he swiped the app away: the page is gone, so is the sound
 
     override fun onDestroy() {
         me = null; h.removeCallbacksAndMessages(null); free()
@@ -140,12 +142,21 @@ class PlayService : Service() {
 
         /** the page says what is playing now */
         fun state(c: Context, m: JSONObject) {
-            if (m.has("stop")) { playing = false; c.stopService(Intent(c, PlayService::class.java)); return }
-            playing = m.optBoolean("on"); title = m.optString("title"); sub = m.optString("sub"); dur = m.optLong("d"); pos = m.optLong("p")
+            if (m.has("stop")) { halt(c); return }
+            playing = m.optBoolean("on"); if (playing) quit = false; title = m.optString("title"); sub = m.optString("sub"); dur = m.optLong("d"); pos = m.optLong("p")
             Log.i("HXRZ", "on=$playing $title p=$pos d=$dur")
             val s = me
             if (s != null) s.update()
-            else if (playing) try { ContextCompat.startForegroundService(c, Intent(c, PlayService::class.java)) } catch (e: Exception) { Log.i("HXRZ", "start " + e.javaClass.simpleName) }
+            else if (playing) try { ContextCompat.startForegroundService(c, Intent(c, PlayService::class.java)); waits++ } catch (e: Exception) { Log.i("HXRZ", "start " + e.javaClass.simpleName) }
+        }
+
+        // Android closes the whole app when a service is stopped after startForegroundService() but before it has shown
+        // its notification (play, then stop at once, on a slow phone). Such a stop waits until onStartCommand.
+        private var waits = 0
+        private var quit = false
+        fun halt(c: Context) {
+            playing = false
+            if (waits > 0) { quit = true; Log.i("HXRZ", "stop waits") } else c.stopService(Intent(c, PlayService::class.java))
         }
     }
 }
